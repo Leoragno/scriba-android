@@ -26,6 +26,7 @@ body{-webkit-user-select:none;user-select:none}input,textarea,[contenteditable]{
   document.addEventListener('contextmenu', function(e){ if (e.target && e.target.tagName === 'CANVAS') e.preventDefault(); });
 })();</script>
 <script src="runtime.js"></script>
+<script src="pdf.js"></script>
 </head><body><div id="app"></div>
 <template id="tpl"><x-dc>
 <helmet>
@@ -126,7 +127,7 @@ textarea:focus{outline:none}
         <button type="button" class="ib" onClick="{{openSettings}}" aria-label="Impostazioni di scrittura" aria-expanded="{{menuSettings}}" title="Impostazioni di scrittura" style="width: 44px; height: 44px; border: 0; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: #5F6270; background: {{settingsBg}}">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>
     </button>
-        <button type="button" onClick="{{exportPng}}" style="height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: #4F5BF0; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px">
+        <button type="button" onClick="{{exportMain}}" style="height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: #4F5BF0; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"></path><path d="M12 3v12M7 10l5 5 5-5"></path></svg>
       <span class="ed-lbl">Esporta</span>
     </button>
@@ -361,7 +362,9 @@ textarea:focus{outline:none}
               </sc-for>
             </div>
             <div style="height: 1px; background: #ECECF1; margin: 4px 0"></div>
-            <button type="button" class="ib" onClick="{{exportAll}}" style="height: 38px; border: 0; border-radius: 10px; background: transparent; padding: 0 8px; font-size: 14px; color: #1F2024; text-align: left">Esporta tutte le pagine</button>
+            <button type="button" class="ib" onClick="{{exportPdf}}" style="height: 38px; border: 0; border-radius: 10px; background: transparent; padding: 0 8px; font-size: 14px; color: #1F2024; text-align: left">Esporta come PDF</button>
+            <button type="button" class="ib" onClick="{{exportPng}}" style="height: 38px; border: 0; border-radius: 10px; background: transparent; padding: 0 8px; font-size: 14px; color: #1F2024; text-align: left">Esporta questa pagina come PNG</button>
+            <button type="button" class="ib" onClick="{{exportAll}}" style="height: 38px; border: 0; border-radius: 10px; background: transparent; padding: 0 8px; font-size: 14px; color: #1F2024; text-align: left">Esporta tutte le pagine come PNG</button>
             <button type="button" class="ib" onClick="{{clearPage}}" style="height: 38px; border: 0; border-radius: 10px; background: transparent; padding: 0 8px; font-size: 14px; color: #1F2024; text-align: left">Svuota pagina</button>
             <button type="button" class="ib" onClick="{{deletePage}}" disabled="{{deleteDisabled}}" style="height: 38px; border: 0; border-radius: 10px; background: transparent; padding: 0 8px; font-size: 14px; color: #D93A30; text-align: left">Elimina pagina</button>
             <div style="height: 1px; background: #ECECF1; margin: 4px 0"></div>
@@ -679,7 +682,9 @@ var OPEN = (function () { try { return JSON.parse(window.localStorage.getItem('s
 var NOTEBOOK_TITLE = OPEN.title || 'Senza titolo';
 var NOTEBOOK_COLOR = OPEN.color || '#4F5BF0';
 if (!OPEN.demo) KEY = 'scriba-nb-' + OPEN.id;
-function startPages() { return OPEN.demo ? demoPages() : [{ paper: OPEN.paper || 'lined', color: 'white', strokes: [], items: [] }]; }
+function startPages() { if (OPEN.pdf) PDF_FRESH = true; return OPEN.demo ? demoPages() : [{ paper: OPEN.pdf ? 'blank' : (OPEN.paper || 'lined'), color: 'white', strokes: [], items: [] }]; }
+var PDF_FRESH = false;
+function pdfApi() { return OPEN.pdf && window.ScribaPDF ? window.ScribaPDF : null; }
 function syncLibrary(count) {
   try {
     var raw = window.localStorage.getItem('scriba-lib-v1'); if (!raw) return;
@@ -888,7 +893,7 @@ function fixDemo(p) {
 function isNarrow() { return typeof window !== 'undefined' && window.innerWidth < 900; }
 function normalize(pages) {
   pages.forEach(fixDemo);
-  return pages.map(function (p) { return { paper: p.paper || 'lined', color: p.color || 'white', w: p.w || 414, h: p.h || 585, spacing: p.spacing || 'm', margin: p.margin !== false, header: !!p.header, sample: !!p.sample, mark: !!p.mark, strokes: p.strokes || [], items: p.items || [] }; });
+  return pages.map(function (p) { return { paper: p.paper || 'lined', color: p.color || 'white', w: p.w || 414, h: p.h || 585, spacing: p.spacing || 'm', margin: p.margin !== false, header: !!p.header, sample: !!p.sample, mark: !!p.mark, strokes: p.strokes || [], items: p.items || [], pdfPage: p.pdfPage, pw: p.pw, ph: p.ph }; });
 }
 function load(key, fallback) {
   try { var raw = window.localStorage.getItem(key); if (raw) return JSON.parse(raw); } catch (e) {}
@@ -960,6 +965,16 @@ class Component extends DCLogic {
       self.resizeT = setTimeout(function () { var nr = isNarrow(); if (nr !== self.wasNarrow) { self.wasNarrow = nr; self.setState({ sidebar: !nr }); } self.forceUpdate(); setTimeout(function () { self.setZoom(self.fitZoom()); }, 30); }, 120);
     };
     this.wasNarrow = isNarrow();
+    if (PDF_FRESH && pdfApi()) {
+      pdfApi().info(OPEN.id).then(function (info) {
+        if (!info) { self.showToast('Questo PDF di esempio non contiene un file: importa un PDF dalla libreria'); return; }
+        self.pages = normalize(info.sizes.map(function (sz, i) { return { paper: 'pdf', color: 'white', pdfPage: i, pw: sz.w, ph: sz.h, w: 414, h: Math.round(414 * sz.h / sz.w), margin: false, strokes: [], items: [] }; }));
+        self.hist = self.pages.map(function () { return { u: [], r: [] }; });
+        self.resetThumbs(); self.save(); self.sel = {}; self.selItems = {};
+        self.setState({ page: 0 });
+        setTimeout(function () { setDims(self.page); self.resize(); self.setZoom(self.fitZoom()); self.rebuild(); self.redrawThumbs(); }, 30);
+      }, function () { self.showToast('Non riesco ad aprire questo PDF'); });
+    }
     window.addEventListener('resize', this.onResize);
     if (!load(TOUR_KEY, false)) this.tourT = setTimeout(function () { self.setState({ tour: 0 }); }, 700);
     try {
@@ -1062,7 +1077,23 @@ class Component extends DCLogic {
     ctx.fillRect(22, 56, W - 44, 1.2);
   }
 
+  paintPdf(ctx, page) {
+    var api = pdfApi(), n = page.pdfPage, self = this;
+    var tier = ctx.canvas.width > W * 1.3 ? 'hi' : 'lo';
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+    if (!api) return;
+    var img = api.cached(OPEN.id, n, tier) || (tier === 'hi' ? api.cached(OPEN.id, n, 'lo') : api.cached(OPEN.id, n, 'hi'));
+    if (img) ctx.drawImage(img, 0, 0, W, H);
+    else { ctx.fillStyle = '#9A9DA8'; ctx.font = '500 13px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Caricamento della pagina…', W / 2, H / 2); ctx.textAlign = 'left'; }
+    if (!api.cached(OPEN.id, n, tier)) api.render(OPEN.id, n, tier).then(function () { self.pdfRefresh(); }, function () {});
+  }
+  pdfRefresh() {
+    var self = this;
+    if (this.pdfT) return;
+    this.pdfT = setTimeout(function () { self.pdfT = null; self.rebuild(); self.redrawThumbs(); }, 60);
+  }
   paintPaper(ctx, page) {
+    if (page.paper === 'pdf') return this.paintPdf(ctx, page);
     var tone = this.paperTone(page), paper = page.paper, sp = spacingOf(page), x, y, i;
     var rule = function (color, x0, y0, w, h) { ctx.fillStyle = color; ctx.fillRect(x0, y0, w, h); };
     var dot = function (x0, y0, r) { ctx.beginPath(); ctx.arc(x0, y0, r, 0, 6.2832); ctx.fill(); };
@@ -2205,6 +2236,32 @@ class Component extends DCLogic {
     try { this.download(this.pageImage(this.state.page), 'scriba-pagina-' + (this.state.page + 1) + '.png'); this.showToast('Pagina esportata come PNG'); }
     catch (e) { this.showToast('Esportazione non disponibile in questa anteprima'); }
   }
+  exportPdf() {
+    var api = window.ScribaPDF, self = this;
+    if (!api) { this.exportPng(); return; }
+    this.setState({ menu: null });
+    this.showToast('Preparo il PDF…');
+    var out = [], i = 0;
+    var step = function () {
+      if (i >= self.pages.length) {
+        return api.build(out).then(function (uri) {
+          self.download(uri, NOTEBOOK_TITLE.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf');
+          self.showToast('PDF esportato · ' + out.length + (out.length === 1 ? ' pagina' : ' pagine'));
+        });
+      }
+      var pg = self.pages[i], d = dimsOf(pg), idx = i;
+      var ready = pg.paper === 'pdf' && pdfApi() ? pdfApi().render(OPEN.id, pg.pdfPage, 'hi') : Promise.resolve();
+      return ready.then(function () {
+        var sc = 1600 / d.w, c = document.createElement('canvas');
+        c.width = Math.round(d.w * sc); c.height = Math.round(d.h * sc);
+        self.paint(c.getContext('2d'), pg, sc, { items: true });
+        out.push({ img: c.toDataURL('image/jpeg', 0.9), w: pg.pw || 595, h: pg.ph || Math.round(595 * d.h / d.w) });
+        i = idx + 1;
+        return step();
+      });
+    };
+    step().catch(function () { self.showToast('Esportazione PDF non riuscita'); });
+  }
   exportAll() {
     var self = this;
     this.setState({ menu: null });
@@ -2302,7 +2359,9 @@ class Component extends DCLogic {
       stylusBg: st.stylusOnly ? '#4F5BF0' : '#FFFFFF', stylusFg: st.stylusOnly ? '#FFFFFF' : '#1F2024',
       toggleStylus: function () { var on = !self.state.stylusOnly; self.setState({ stylusOnly: on }); self.showToast(on ? 'Solo la penna scrive: un dito scorre, due dita ingrandiscono' : 'Anche le dita scrivono · due dita ingrandiscono'); },
       cursor: tool === 'eraser' ? 'none' : tool === 'lasso' ? 'default' : tool === 'text' ? 'text' : (tool === 'note' || tool === 'sticker') ? 'copy' : 'crosshair',
-      exportPng: function () { self.exportPng(); },
+      exportPng: function () { self.setState({ menu: null }); self.exportPng(); },
+      exportPdf: function () { self.exportPdf(); },
+      exportMain: function () { if (window.ScribaPDF) self.exportPdf(); else self.exportPng(); },
       exportAll: function () { self.exportAll(); },
       sidebarOpen: st.sidebar && !st.present,
       toggleSidebar: function () { self.setState({ sidebar: !self.state.sidebar, menu: null }); },

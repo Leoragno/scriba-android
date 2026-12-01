@@ -7,7 +7,9 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.database.Cursor;
 import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -29,6 +31,8 @@ import android.widget.Toast;
 import androidx.webkit.WebViewAssetLoader;
 
 import java.io.File;
+import java.io.InputStream;
+import java.net.URLEncoder;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 
@@ -41,6 +45,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest pendingPermission;
+    private Uri incoming;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -71,6 +76,15 @@ public class MainActivity extends Activity {
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .addPathHandler("/incoming/", path -> {
+                    if (incoming == null) return null;
+                    try {
+                        InputStream in = getContentResolver().openInputStream(incoming);
+                        return new WebResourceResponse("application/pdf", null, in);
+                    } catch (Exception e) {
+                        return null;
+                    }
+                })
                 .build();
 
         web.setWebViewClient(new WebViewClient() {
@@ -123,8 +137,39 @@ public class MainActivity extends Activity {
 
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
 
-        if (savedInstanceState != null) web.restoreState(savedInstanceState);
-        else web.loadUrl(HOME);
+        if (!openIncoming(getIntent())) {
+            if (savedInstanceState != null) web.restoreState(savedInstanceState);
+            else web.loadUrl(HOME);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        openIncoming(intent);
+    }
+
+    // Un PDF aperto da un'altra app ("Apri con" o "Condividi"): la libreria lo importa e lo apre.
+    private boolean openIncoming(Intent intent) {
+        if (intent == null) return false;
+        Uri uri = null;
+        if (Intent.ACTION_VIEW.equals(intent.getAction())) uri = intent.getData();
+        else if (Intent.ACTION_SEND.equals(intent.getAction())) uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (uri == null) return false;
+        incoming = uri;
+        String name = "Documento.pdf";
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
+        } catch (Exception ignored) {
+            String last = uri.getLastPathSegment();
+            if (last != null) name = last;
+        }
+        String enc;
+        try { enc = URLEncoder.encode(name, "UTF-8").replace("+", "%20"); } catch (Exception e) { enc = "Documento.pdf"; }
+        web.loadUrl(HOME + "?import=" + System.currentTimeMillis() + "&name=" + enc);
+        intent.setAction(Intent.ACTION_MAIN);
+        return true;
     }
 
     @Override
