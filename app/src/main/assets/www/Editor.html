@@ -174,14 +174,14 @@ textarea:focus{outline:none}
               <div style="width: 1px; height: 26px; background: #E7E7EC; margin: 0 6px"></div>
               <sc-for list="{{widths}}" as="w" hint-placeholder-count="4">
                 <button type="button" aria-label="Dimensione {{w.name}}" aria-pressed="{{w.on}}" title="{{w.title}}" onClick="{{w.pick}}" style="width: 36px; height: 36px; border: 0; border-radius: 18px; display: flex; align-items: center; justify-content: center; background: {{w.bg}}">
-                  <span style="display: block; box-sizing: border-box; border-radius: 50%; width: {{w.dot}}; height: {{w.dot}}; background: {{w.color}}; border: {{w.border}}"></span>
+                  <span style="display: block; box-sizing: border-box; border-radius: 50%; width: {{w.dot}}; height: {{w.dot}}; background: {{w.color}}; border: {{w.border}}; transition: width .15s ease, height .15s ease"></span>
                 </button>
               </sc-for>
               <label title="Regola la dimensione · tasti [ e ]" style="display: flex; align-items: center; gap: 8px; margin-left: 6px; padding: 0 6px 0 10px; height: 36px; border-radius: 18px; background: #F2F2F6">
                 <input type="range" aria-label="{{sizeLabel}}" min="{{sizeMin}}" max="{{sizeMax}}" step="{{sizeStep}}" value="{{sizeValue}}" onChange="{{onSize}}" style="width: 104px; accent-color: #4F5BF0; cursor: pointer">
                 <span style="min-width: 44px; font-size: 12px; font-weight: 700; color: #1F2024; font-variant-numeric: tabular-nums">{{sizeText}}</span>
-                <span aria-hidden="true" style="width: 34px; height: 34px; display: flex; align-items: center; justify-content: center">
-                  <span style="display: block; box-sizing: border-box; border-radius: 50%; width: {{sizePreview}}; height: {{sizePreview}}; background: {{sizePreviewColor}}; border: {{sizePreviewBorder}}"></span>
+                <span aria-hidden="true" style="width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+                  <span style="display: block; box-sizing: border-box; border-radius: 50%; width: {{sizePreview}}; height: {{sizePreview}}; background: {{sizePreviewColor}}; border: {{sizePreviewBorder}}; box-shadow: 0 0 0 1px rgba(20,20,40,0.08); transition: width .12s ease, height .12s ease"></span>
                 </span>
               </label>
             </sc-if>
@@ -258,6 +258,15 @@ textarea:focus{outline:none}
         <button type="button" onClick="{{toggleStylus}}" aria-pressed="{{stylusOnly}}" title="Con la penna attiva, le dita scorrono e ingrandiscono" style="height: 38px; padding: 0 12px; margin: 0 4px; border: 1px solid #DCDCE3; border-radius: 19px; font-size: 13px; font-weight: 600; background: {{stylusBg}}; color: {{stylusFg}}">Solo penna</button>
       </div>
     </div>
+    </sc-if>
+    <sc-if value="{{sizeBubble}}" hint-placeholder-val="{{ false }}">
+      <div aria-live="polite" style="position: absolute; left: 50%; top: calc(100% + 12px); transform: translateX(-50%); z-index: 9; pointer-events: none; background: #FFFFFF; border: 1px solid #ECECF1; border-radius: 22px; box-shadow: 0 14px 36px rgba(20,20,40,0.18); padding: 14px 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 150px">
+        <div style="width: 128px; height: 128px; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: #F7F7FA">
+          <span style="display: block; box-sizing: border-box; border-radius: 50%; width: {{bubbleDot}}; height: {{bubbleDot}}; background: {{sizePreviewColor}}; border: {{sizePreviewBorder}}; transition: width .12s ease, height .12s ease"></span>
+        </div>
+        <div style="font-size: 13px; font-weight: 700; color: #1F2024; font-variant-numeric: tabular-nums">{{bubbleText}}</div>
+        <div style="font-size: 11px; color: #6B6E78; margin-top: -6px">grandezza reale sulla pagina</div>
+      </div>
     </sc-if>
   </header>
   </sc-if>
@@ -2420,8 +2429,10 @@ class Component extends DCLogic {
     var current = hl ? st.hlColor : tape ? st.tapeColor : st.penColor;
     var sizeCfg = SIZES[tool] || null;
     var currentW = sizeCfg ? st[sizeCfg.key] : 0;
-    var setSize = function (v) { if (!sizeCfg) return; var p = {}; p[sizeCfg.key] = v; self.setState(p); if (tool === 'eraser') { self.hover = self.hover || { x: W / 2, y: H / 2 }; self.redraw(); } };
-    var dotFor = function (w) { var px = tool === 'hl' || tool === 'tape' ? w * 0.55 : tool === 'eraser' ? w * 0.7 : w * 2; return Math.round(clamp(px, 4, 24)) + 'px'; };
+    var setSize = function (v) { if (!sizeCfg) return; var p = { sizeBubble: true }; p[sizeCfg.key] = v; self.setState(p); clearTimeout(self.bubbleT); self.bubbleT = setTimeout(function () { self.setState({ sizeBubble: false }); }, 1100); if (tool === 'eraser') { self.hover = self.hover || { x: W / 2, y: H / 2 }; self.redraw(); } };
+    // Pallino proporzionale alla posizione nell'intervallo dello strumento: ogni cambio si vede.
+    var relDot = function (w, lo, hi) { if (!sizeCfg) return 8; var t = clamp((w - sizeCfg.min) / Math.max(0.001, sizeCfg.max - sizeCfg.min), 0, 1); return Math.round(lo + (hi - lo) * Math.pow(t, 0.75)); };
+    var dotFor = function (w) { return relDot(w, 5, 26) + 'px'; };
     var inkColor = tool === 'hl' ? st.hlColor : tool === 'tape' ? st.tapeColor : tool === 'eraser' ? '#FFFFFF' : (st.penColor === '#1F2937' ? '#1F2024' : st.penColor);
     var selStrokes = page.strokes.filter(function (s) { return self.sel[s.id]; }).length;
     var selItemsN = page.items.filter(function (it) { return self.selItems[it.id]; }).length;
@@ -2708,7 +2719,10 @@ class Component extends DCLogic {
       sizeMin: sizeCfg ? sizeCfg.min : 0, sizeMax: sizeCfg ? sizeCfg.max : 1, sizeStep: sizeCfg ? sizeCfg.step : 1,
       sizeValue: currentW,
       sizeText: (Math.round(currentW * 10) / 10) + ' pt',
-      sizePreview: Math.round(clamp((tool === 'eraser' ? currentW * 2 : currentW) * z, 2, 34)) + 'px',
+      sizePreview: relDot(currentW, 5, 30) + 'px',
+      sizeBubble: !!st.sizeBubble && !!sizeCfg,
+      bubbleDot: Math.round(clamp((tool === 'eraser' ? currentW * 2 : currentW) * z, 1.5, 120)) + 'px',
+      bubbleText: (Math.round(currentW * 10) / 10) + ' pt · ' + (sizeCfg ? sizeCfg.label.toLowerCase() : ''),
       sizePreviewColor: tool === 'hl' ? 'rgba(255,212,59,0.6)' : tool === 'eraser' ? 'rgba(255,255,255,0.8)' : inkColor,
       sizePreviewBorder: tool === 'eraser' ? '1.5px solid #5F6270' : '0',
       onSize: function (e) { setSize(parseFloat(e.target.value)); },
