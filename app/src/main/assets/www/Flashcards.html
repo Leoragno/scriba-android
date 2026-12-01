@@ -29,6 +29,20 @@ body{-webkit-user-select:none;user-select:none}input,textarea,[contenteditable]{
 </head><body><div id="app"></div>
 <template id="tpl"><x-dc>
 <helmet>
+<style>
+@media (max-width: 1099px) {
+  .fc-card { width: 100% !important; max-width: 680px; height: 340px !important; }
+  .fc-done { width: 100% !important; max-width: 560px; }
+  .fc-main { padding: 22px 24px 24px !important; }
+}
+@media (max-width: 899px) {
+  .fc-root { flex-direction: column; }
+  .fc-side { width: 100% !important; max-height: 26vh; overflow-y: auto; flex-shrink: 0; border-bottom: 1px solid #ECECF1; }
+  .fc-head { flex-wrap: wrap; }
+  .fc-main { flex: 1 1 0; min-height: 0; overflow-y: auto; gap: 14px !important; }
+  .fc-card { height: 300px !important; }
+}
+</style>
 
 
 <style>
@@ -42,9 +56,9 @@ button:disabled{opacity:.35;cursor:default}
 .mi:hover{background:#F2F2F6}
 </style>
 </helmet>
-<div style="width: 1280px; height: 800px; display: flex; background: #F4F4F7; font-family: 'Instrument Sans', Inter, system-ui, sans-serif; color: #1F2024; overflow: hidden">
+<div class="fc-root" style="width: 100vw; height: 100vh; display: flex; background: #F4F4F7; font-family: 'Instrument Sans', Inter, system-ui, sans-serif; color: #1F2024; overflow: hidden">
 
-  <aside style="width: 280px; flex-shrink: 0; background: #FAFAFB; padding: 20px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px">
+  <aside class="fc-side" style="width: 280px; flex-shrink: 0; background: #FAFAFB; padding: 20px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px">
     <a href="index.html" style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px; font-weight: 600; color: #5F6270; border-radius: 10px">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg>
       Libreria
@@ -66,8 +80,8 @@ button:disabled{opacity:.35;cursor:default}
     </div>
   </aside>
 
-  <main style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; padding: 28px 48px 32px; box-sizing: border-box; gap: 22px">
-    <div style="display: flex; align-items: center; gap: 16px">
+  <main class="fc-main" style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; padding: 28px 48px 32px; box-sizing: border-box; gap: 22px">
+    <div class="fc-head" style="display: flex; align-items: center; gap: 16px">
       <div style="flex-grow: 1">
         <div style="font-size: 13px; font-weight: 600; color: #6B6E78">{{deckSource}}</div>
         <div style="font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; letter-spacing: -0.5px; font-size: 28px; font-weight: 700; margin-top: 2px">{{deckName}}</div>
@@ -93,7 +107,7 @@ button:disabled{opacity:.35;cursor:default}
           <sc-if value="{{canRemove}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{removeCard}}" style="height: 28px; padding: 0 10px; border: 1px solid #DCDCE3; border-radius: 14px; background: transparent; color: #D93A30; font-size: 12px; font-weight: 600">Rimuovi carta</button></sc-if>
           <sc-if value="{{cardFrom}}" hint-placeholder-val="{{ false }}"><span style="font-weight: 500; color: #8A8D97">· {{cardFrom}}</span></sc-if>
         </div>
-        <button type="button" onClick="{{flip}}" aria-label="{{flipLabel}}" style="width: 680px; height: 380px; border: 0; padding: 0; background: transparent; perspective: 1600px">
+        <button type="button" onClick="{{flip}}" aria-label="{{flipLabel}}" class="fc-card" style="width: 680px; height: 380px; border: 0; padding: 0; background: transparent; perspective: 1600px">
           <div style="position: relative; width: 100%; height: 100%; transition: transform .5s cubic-bezier(.2,.7,.2,1); transform-style: preserve-3d; transform: {{rotation}}">
             <div class="face" style="background: #FFFFFF; box-shadow: 0 4px 10px rgba(0,0,0,0.06), 0 18px 44px rgba(0,0,0,0.1); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px; box-sizing: border-box; gap: 18px; background-image: repeating-linear-gradient(transparent 0 35px, #E4EAF4 35px 36px)">
               <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.6px; color: #4F5BF0">DOMANDA</span>
@@ -121,7 +135,7 @@ button:disabled{opacity:.35;cursor:default}
 
     <sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
       <div style="flex-grow: 1; display: flex; align-items: center; justify-content: center">
-        <div style="width: 560px; background: #FFFFFF; border-radius: 24px; padding: 40px; box-sizing: border-box; box-shadow: 0 18px 44px rgba(0,0,0,0.1); display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center">
+        <div class="fc-done" style="width: 560px; background: #FFFFFF; border-radius: 24px; padding: 40px; box-sizing: border-box; box-shadow: 0 18px 44px rgba(0,0,0,0.1); display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center">
           <div style="font-family: Caveat, cursive; font-size: 46px; font-weight: 700; color: #4F5BF0">Mazzo completato!</div>
           <div style="font-size: 15px; color: #5F6270; line-height: 1.5">{{summary}}</div>
           <div style="display: flex; gap: 10px; margin-top: 8px">
