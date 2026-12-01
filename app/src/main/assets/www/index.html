@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Scriba – Libreria</title>
+<link rel="stylesheet" href="fonts.css">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#F4F4F7;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}#app{height:100%}
+body{-webkit-user-select:none;user-select:none}input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}</style>
+<script>
+(function(){
+  var orig = HTMLAnchorElement.prototype.click;
+  function send(name, dataUrl){ try { AndroidBridge.saveFile(name, dataUrl); } catch(e){} }
+  HTMLAnchorElement.prototype.click = function(){
+    if (window.AndroidBridge && this.hasAttribute('download')) {
+      var name = this.getAttribute('download') || 'scriba-file', href = this.href;
+      if (href.indexOf('data:') === 0) { send(name, href); return; }
+      if (href.indexOf('blob:') === 0) {
+        fetch(href).then(function(r){ return r.blob(); }).then(function(b){
+          var fr = new FileReader(); fr.onload = function(){ send(name, fr.result); }; fr.readAsDataURL(b);
+        });
+        return;
+      }
+    }
+    return orig.apply(this, arguments);
+  };
+  document.addEventListener('contextmenu', function(e){ if (e.target && e.target.tagName === 'CANVAS') e.preventDefault(); });
+})();</script>
+<script src="runtime.js"></script>
+</head><body><div id="app"></div>
+<template id="tpl"><x-dc>
+<helmet>
+
+
+<style>
+body{margin:0}
+*{scrollbar-width:thin;scrollbar-color:#DCDCE3 transparent}
+*::-webkit-scrollbar{width:8px;height:8px}*::-webkit-scrollbar-thumb{background:#DCDCE3;border-radius:4px}*::-webkit-scrollbar-track{background:transparent}
+a{color:inherit;text-decoration:none}
+button,label{font-family:inherit;cursor:pointer}
+input::placeholder{color:#6B6E78}
+.lift{transition:transform .18s ease, box-shadow .18s ease}
+.lift:hover{transform:translateY(-3px);box-shadow:0 4px 10px rgba(0,0,0,.18),0 14px 28px rgba(0,0,0,.12)}
+.row:hover{background:rgba(20,20,40,0.03)}
+.mi:hover{background:#F2F2F6}
+</style>
+</helmet>
+<div style="width: 1280px; height: 900px; position: relative; display: flex; background: #F4F4F7; font-family: 'Instrument Sans', Inter, system-ui, sans-serif; color: #1F2024; overflow: hidden">
+
+  <aside style="width: 240px; flex-shrink: 0; background: #FAFAFB; display: flex; flex-direction: column; padding: 20px 14px; box-sizing: border-box; gap: 3px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 4px 10px 18px">
+      <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="2" width="18" height="20" rx="5" fill="#4F5BF0"></rect><path d="M15.5 7c-1.2-1.2-4.4-1-4.2 1 .2 1.7 4.2 1.2 4.2 3.4 0 2.2-3.4 2.4-4.6 1" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"></path><rect x="7" y="16" width="10" height="2" rx="1" fill="#FFD43B"></rect></svg>
+      <span style="font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; letter-spacing: -0.5px; font-size: 23px; font-weight: 800">Scriba</span>
+    </div>
+    <sc-for list="{{sections}}" as="s" hint-placeholder-count="3">
+      <button type="button" onClick="{{s.pick}}" style="height: 40px; border: 0; border-radius: 10px; display: flex; align-items: center; gap: 12px; padding: 0 12px; font-size: 14px; font-weight: 500; text-align: left; background: {{s.bg}}; color: {{s.fg}}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.icon}}"></path></svg>
+        <span style="flex-grow: 1">{{s.label}}</span>
+        <span style="font-size: 12px; color: #6B6E78">{{s.count}}</span>
+      </button>
+    </sc-for>
+    <a href="Flashcards.html" style="height: 40px; border-radius: 10px; display: flex; align-items: center; gap: 12px; padding: 0 12px; font-size: 14px; font-weight: 500">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="14" height="12" rx="2"></rect><path d="M7 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"></path></svg>
+      <span style="flex-grow: 1">Studio · Flashcard</span>
+      <span style="font-size: 11px; font-weight: 700; color: #FFFFFF; background: #4F5BF0; padding: 2px 6px; border-radius: 6px">8</span>
+    </a>
+    <div style="display: flex; align-items: center; padding: 18px 4px 6px 12px">
+      <span style="font-size: 12px; font-weight: 600; color: #6B6E78; letter-spacing: 0.4px; flex-grow: 1">CARTELLE</span>
+      <button type="button" onClick="{{openFolder}}" aria-label="Nuova cartella" title="Nuova cartella" style="width: 32px; height: 32px; border: 0; border-radius: 16px; background: transparent; color: #5F6270; display: flex; align-items: center; justify-content: center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+      </button>
+    </div>
+    <sc-for list="{{folders}}" as="f" hint-placeholder-count="3">
+      <button type="button" onClick="{{f.pick}}" style="height: 40px; border: 0; border-radius: 10px; display: flex; align-items: center; gap: 12px; padding: 0 12px; font-size: 14px; font-weight: 500; text-align: left; background: {{f.bg}}; color: {{f.fg}}">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2h8.8A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5Z" fill="{{f.dot}}"></path></svg>
+        <span style="flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{f.label}}</span>
+        <span style="font-size: 12px; color: #6B6E78">{{f.count}}</span>
+      </button>
+    </sc-for>
+    <div style="flex-grow: 1"></div>
+    <button type="button" onClick="{{pickTrash}}" style="height: 40px; border: 0; border-radius: 10px; display: flex; align-items: center; gap: 12px; padding: 0 12px; font-size: 14px; font-weight: 500; text-align: left; background: {{trashBg}}; color: {{trashFg}}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>
+      <span style="flex-grow: 1">Cestino</span>
+      <span style="font-size: 12px; color: #6B6E78">{{trashCount}}</span>
+    </button>
+    <div style="margin: 8px 6px 0; padding: 12px 14px; border-radius: 12px; background: #FFFFFF; font-size: 12px; line-height: 1.5; color: #5F6270">
+      <div style="font-weight: 600; color: #1F2024; margin-bottom: 2px">Archiviato sul dispositivo</div>
+      Le modifiche alla libreria restano salvate in questa anteprima.
+    </div>
+  </aside>
+
+  <main style="flex-grow: 1; min-width: 0; padding: 24px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; overflow-y: auto">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <div style="flex-grow: 1">
+        <h1 style="font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; letter-spacing: -0.5px; margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.4px">{{heading}}</h1>
+        <div style="font-size: 13px; color: #6B6E78; margin-top: 2px">{{subheading}}</div>
+      </div>
+      <label style="height: 44px; padding: 0 16px; border: 1px solid #DCDCE3; border-radius: 22px; background: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: #1F2024; position: relative; box-sizing: border-box">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D93A30" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path><path d="M14 2v6h6"></path><path d="M12 18v-6M9 15l3 3 3-3"></path></svg>
+        Importa PDF
+        <input type="file" accept="application/pdf" aria-label="Importa PDF" onChange="{{onImport}}" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden">
+      </label>
+      <button type="button" onClick="{{openCreate}}" style="height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: #4F5BF0; color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+        Nuovo quaderno
+      </button>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 12px">
+      <label style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; border: 1px solid #DCDCE3; border-radius: 22px; background: #FFFFFF; width: 380px; box-sizing: border-box">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5F6270" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.5-4.5"></path></svg>
+        <input type="search" aria-label="Cerca nei titoli" placeholder="Cerca nei titoli" value="{{query}}" onChange="{{onSearch}}" style="border: 0; outline: none; flex-grow: 1; font-size: 15px; font-family: inherit; background: transparent; color: #1F2024">
+      </label>
+      <div style="flex-grow: 1"></div>
+      <sc-if value="{{inTrash}}" hint-placeholder-val="{{ false }}">
+        <button type="button" onClick="{{emptyTrash}}" disabled="{{trashEmpty}}" style="height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: #FDECEA; color: #D93A30; font-size: 13px; font-weight: 600">Svuota cestino</button>
+      </sc-if>
+      <div role="group" aria-label="Ordina" style="display: flex; background: #F2F2F6; border-radius: 22px; padding: 3px">
+        <button type="button" onClick="{{sortRecent}}" aria-pressed="{{isRecent}}" style="height: 38px; padding: 0 14px; border: 0; border-radius: 19px; font-size: 13px; font-weight: 600; background: {{recentBg}}; color: #1F2024">Recenti</button>
+        <button type="button" onClick="{{sortAz}}" aria-pressed="{{isAz}}" style="height: 38px; padding: 0 14px; border: 0; border-radius: 19px; font-size: 13px; font-weight: 600; background: {{azBg}}; color: #1F2024">A–Z</button>
+      </div>
+      <div role="group" aria-label="Vista" style="display: flex; background: #F2F2F6; border-radius: 22px; padding: 3px">
+        <button type="button" onClick="{{viewGrid}}" aria-label="Vista griglia" aria-pressed="{{isGrid}}" style="width: 44px; height: 38px; border: 0; border-radius: 19px; display: flex; align-items: center; justify-content: center; background: {{gridBg}}; color: #1F2024">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"></rect><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"></rect><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"></rect><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"></rect></svg>
+        </button>
+        <button type="button" onClick="{{viewList}}" aria-label="Vista elenco" aria-pressed="{{isList}}" style="width: 44px; height: 38px; border: 0; border-radius: 19px; display: flex; align-items: center; justify-content: center; background: {{listBg}}; color: #1F2024">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <sc-if value="{{showResume}}" hint-placeholder-val="{{ true }}">
+      <a href="Editor.html" onClick="{{openResume}}" class="lift" aria-label="Riprendi {{resumeTitle}}" style="display: flex; align-items: center; gap: 20px; padding: 16px 20px; border-radius: 18px; background: #FFFFFF; border: 1px solid #ECECF1; box-shadow: 0 10px 30px rgba(0,0,0,0.3)">
+        <span aria-hidden="true" style="width: 46px; height: 62px; flex-shrink: 0; border-radius: 3px 8px 8px 3px; background-color: #4F5BF0; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 4px); box-shadow: inset 6px 0 0 rgba(0,0,0,0.22), 0 4px 12px rgba(20,20,40,0.12)"></span>
+        <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+          <span style="font-size: 12px; font-weight: 700; color: #4F5BF0">Riprendi da dove eri rimasto</span>
+          <span style="font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; letter-spacing: -0.5px; font-size: 21px; font-weight: 700; color: #1F2024">{{resumeTitle}}</span>
+          <span style="font-size: 13px; color: #6B6E78">{{resumeMeta}}</span>
+        </span>
+        <span style="flex-grow: 1"></span>
+        <span aria-hidden="true" style="width: 54px; height: 76px; flex-shrink: 0; border-radius: 3px; background-color: #FFFFFF; box-shadow: 0 6px 16px rgba(20,20,40,0.14); background-image: {{resumePaperBg}}; background-size: {{resumePaperSize}}; transform: rotate(3deg)"></span>
+        <span style="height: 44px; padding: 0 20px; border-radius: 22px; background: #4F5BF0; color: #FFFFFF; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px">
+          Riprendi
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+        </span>
+      </a>
+    </sc-if>
+
+    <sc-if value="{{isGrid}}" hint-placeholder-val="{{ true }}">
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 28px 24px; padding-top: 4px">
+        <sc-if value="{{showNewTile}}" hint-placeholder-val="{{ true }}">
+          <button type="button" onClick="{{openCreate}}" style="aspect-ratio: 0.72; border: 2px dashed #C4C4CC; border-radius: 12px; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #4F5BF0; font-size: 14px; font-weight: 600; align-self: start">
+            <span style="width: 48px; height: 48px; border-radius: 24px; background: #EEF0FF; display: flex; align-items: center; justify-content: center">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+            </span>
+            Nuovo
+          </button>
+        </sc-if>
+        <sc-for list="{{items}}" as="n" hint-placeholder-count="9">
+          <div style="display: flex; flex-direction: column; gap: 10px; position: relative">
+            <a href="{{n.href}}" onClick="{{n.open}}" class="lift" aria-label="Apri {{n.title}}" style="display: block; position: relative; aspect-ratio: 0.72; border-radius: {{n.radius}}; overflow: hidden; box-shadow: 0 1px 0 rgba(20,20,40,0.06) inset, 0 3px 8px rgba(20,20,40,0.14), 0 14px 30px rgba(20,20,40,0.12); background-color: {{n.color}}; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.045) 0 1px, transparent 1px 4px), linear-gradient(90deg, rgba(0,0,0,0.18), rgba(20,20,40,0.03) 18%, rgba(0,0,0,0.08)); opacity: {{n.opacity}}">
+              <sc-if value="{{n.isNotebook}}" hint-placeholder-val="{{ true }}">
+                <div style="position: absolute; left: 0; top: 0; bottom: 0; width: 11px; background: rgba(0,0,0,0.22)"></div>
+                <div style="position: absolute; left: 11px; top: 0; bottom: 0; width: 1px; background: rgba(20,20,40,0.2)"></div>
+                <div style="position: absolute; right: 18%; top: 0; bottom: 0; width: 5px; background: rgba(0,0,0,0.28)"></div>
+                <div style="position: absolute; left: 22px; right: 26%; top: 36%; background: #FFFFFF; border-radius: 6px; padding: 8px 7px; font-size: 12px; font-weight: 600; line-height: 1.3; text-align: center; color: #1F2937; overflow-wrap: anywhere">{{n.title}}</div>
+              </sc-if>
+              <sc-if value="{{n.isPdf}}" hint-placeholder-val="{{ false }}">
+                <div style="position: absolute; left: 14%; right: 14%; top: 11%; height: 9px; background: #2B2B2B; border-radius: 2px"></div>
+                <div style="position: absolute; left: 14%; right: 34%; top: calc(11% + 16px); height: 5px; background: #9A9A9A; border-radius: 2px"></div>
+                <div style="position: absolute; left: 14%; right: 14%; top: 30%; bottom: 11%; background: repeating-linear-gradient(#CFCFCF 0 3px, transparent 3px 10px)"></div>
+                <div style="position: absolute; left: 14%; width: 48%; top: calc(30% + 19px); height: 8px; background: rgba(255,212,59,0.6)"></div>
+                <span style="position: absolute; left: 8px; bottom: 8px; background: #D93A30; color: #FFFFFF; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px">PDF</span>
+              </sc-if>
+            </a>
+            <sc-if value="{{n.notTrash}}" hint-placeholder-val="{{ true }}">
+              <button type="button" onClick="{{n.toggleStar}}" aria-label="{{n.starLabel}}" aria-pressed="{{n.fav}}" style="position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border: 0; border-radius: 17px; background: rgba(255,255,255,0.92); display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.15)">
+                <svg width="17" height="17" viewBox="0 0 24 24" stroke="#B7791F" stroke-width="2" stroke-linejoin="round" aria-hidden="true" fill="{{n.starFill}}"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"></path></svg>
+              </button>
+            </sc-if>
+            <div style="display: flex; align-items: flex-start; gap: 2px">
+              <div style="min-width: 0; flex-grow: 1">
+                <div style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{n.title}}</div>
+                <div style="font-size: 12px; color: #6B6E78; margin-top: 3px">{{n.meta}}</div>
+              </div>
+              <button type="button" onClick="{{n.openMenu}}" aria-label="Opzioni {{n.title}}" aria-expanded="{{n.menuOpen}}" style="width: 32px; height: 32px; flex-shrink: 0; border: 0; background: transparent; color: #5F6270; border-radius: 16px; display: flex; align-items: center; justify-content: center">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg>
+              </button>
+            </div>
+            <sc-if value="{{n.menuOpen}}" hint-placeholder-val="{{ false }}">
+              <div role="menu" style="position: absolute; top: calc(100% - 4px); right: 0; z-index: 6; width: 210px; background: #FFFFFF; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,0.18); padding: 6px; display: flex; flex-direction: column">
+                <sc-if value="{{n.notTrash}}" hint-placeholder-val="{{ true }}">
+                  <button type="button" role="menuitem" class="mi" onClick="{{n.rename}}" style="height: 38px; border: 0; border-radius: 9px; background: transparent; text-align: left; padding: 0 10px; font-size: 14px; color: #1F2024">Rinomina</button>
+                  <button type="button" role="menuitem" class="mi" onClick="{{n.duplicate}}" style="height: 38px; border: 0; border-radius: 9px; background: transparent; text-align: left; padding: 0 10px; font-size: 14px; color: #1F2024">Duplica</button>
+                  <span style="font-size: 11px; font-weight: 600; color: #6B6E78; padding: 8px 10px 4px">SPOSTA IN</span>
+                  <sc-for list="{{n.moveTargets}}" as="m" hint-placeholder-count="3">
+                    <button type="button" role="menuitem" class="mi" onClick="{{m.pick}}" style="height: 36px; border: 0; border-radius: 9px; background: transparent; text-align: left; padding: 0 10px; font-size: 14px; color: #1F2024; display: flex; align-items: center; gap: 8px">
+                      <span style="width: 10px; height: 10px; border-radius: 3px; background: {{m.dot}}"></span>
+                      {{m.label}}
+                      <span style="margin-left: auto; color: #4F5BF0; font-weight: 700">{{m.check}}</span>
+                    </button>
+                  </sc-for>
+                  <div style="height: 1px; background: #ECECF1; margin: 4px 0"></div>
+                  <button type="button" role="menuitem" class="mi" onClick="{{n.trash}}" style="height: 38px; border: 0; border-radius: 9px; background: transparent; text-align: left; padding: 0 10px; font-size: 14px; color: #D93A30">Sposta nel cestino</button>
+                </sc-if>
+                <sc-if value="{{n.inTrash}}" hint-placeholder-val="{{ false }}">
+                  <button type="button" role="menuitem" class="mi" onClick="{{n.restore}}" style="height: 38px; border: 0; border-radius: 9px; background: transparent; text-align: left; padding: 0 10px; font-size: 14px; color: #1F2024">Ripristina</button>
+                  <button type="button" role="menuitem" class="mi" onClick="{{n.destroy}}" style="height: 38px; border: 0; border-radius: 9px; background: transparent; text-align: left; padding: 0 10px; font-size: 14px; color: #D93A30">Elimina definitivamente</button>
+                </sc-if>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isList}}" hint-placeholder-val="{{ false }}">
+      <div style="background: #FFFFFF; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06)">
+        <div style="display: grid; grid-template-columns: 56px minmax(0, 3fr) minmax(0, 1.4fr) 90px 110px 88px; align-items: center; height: 40px; padding: 0 12px; font-size: 12px; font-weight: 600; color: #6B6E78; border-bottom: 1px solid #ECECF1">
+          <span></span><span>Titolo</span><span>Cartella</span><span>Pagine</span><span>Modificato</span><span></span>
+        </div>
+        <sc-for list="{{items}}" as="n" hint-placeholder-count="9">
+          <div class="row" style="display: grid; grid-template-columns: 56px minmax(0, 3fr) minmax(0, 1.4fr) 90px 110px 88px; align-items: center; min-height: 56px; padding: 0 12px; font-size: 14px; border-bottom: 1px solid #F2F2F6; position: relative">
+            <span style="width: 28px; height: 38px; border-radius: 3px 6px 6px 3px; background: {{n.listColor}}; box-shadow: 0 1px 3px rgba(0,0,0,0.2)"></span>
+            <a href="{{n.href}}" onClick="{{n.open}}" style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{n.title}}</a>
+            <span style="color: #5F6270">{{n.folder}}</span>
+            <span style="color: #5F6270">{{n.pages}}</span>
+            <span style="color: #5F6270">{{n.date}}</span>
+            <span style="display: flex; justify-content: flex-end; gap: 2px">
+              <sc-if value="{{n.notTrash}}" hint-placeholder-val="{{ true }}">
+                <button type="button" onClick="{{n.toggleStar}}" aria-label="{{n.starLabel}}" aria-pressed="{{n.fav}}" style="width: 36px; height: 36px; border: 0; border-radius: 18px; background: transparent; display: flex; align-items: center; justify-content: center">
+                  <svg width="17" height="17" viewBox="0 0 24 24" stroke="#B7791F" stroke-width="2" stroke-linejoin="round" aria-hidden="true" fill="{{n.starFill}}"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"></path></svg>
+                </button>
+              </sc-if>
+              <sc-if value="{{n.inTrash}}" hint-placeholder-val="{{ false }}">
+                <button type="button" onClick="{{n.restore}}" style="height: 32px; padding: 0 10px; border: 0; border-radius: 16px; background: #EEF0FF; color: #3F4BD8; font-size: 12px; font-weight: 600">Ripristina</button>
+              </sc-if>
+            </span>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{noResults}}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 48px 0; text-align: center; color: #6B6E78; font-size: 15px">{{emptyText}}</div>
+    </sc-if>
+  </main>
+
+  <sc-if value="{{anyMenu}}" hint-placeholder-val="{{ false }}">
+    <button type="button" onClick="{{closeMenu}}" aria-label="Chiudi menu" style="position: absolute; inset: 0; border: 0; background: transparent; z-index: 5; cursor: default"></button>
+  </sc-if>
+
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); background: #1F2024; color: #FFFFFF; font-size: 14px; padding: 10px 14px 10px 18px; border-radius: 22px; box-shadow: 0 6px 20px rgba(0,0,0,0.25); display: flex; align-items: center; gap: 12px; z-index: 8">
+      {{toast}}
+      <sc-if value="{{canUndo}}" hint-placeholder-val="{{ false }}">
+        <button type="button" onClick="{{undo}}" style="height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: #FFFFFF; color: #3F4BD8; font-size: 13px; font-weight: 700">Annulla</button>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{createOpen}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(5,6,8,0.66); display: flex; align-items: center; justify-content: center; z-index: 9">
+      <div role="dialog" aria-modal="true" aria-label="Nuovo quaderno" style="width: 660px; background: #FFFFFF; border-radius: 24px; padding: 28px; box-sizing: border-box; box-shadow: 0 20px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 20px">
+        <div style="display: flex; align-items: center">
+          <h2 style="font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; letter-spacing: -0.5px; margin: 0; font-size: 22px; font-weight: 700; flex-grow: 1">Nuovo quaderno</h2>
+          <button type="button" onClick="{{closeCreate}}" aria-label="Chiudi" style="width: 40px; height: 40px; border: 0; border-radius: 20px; background: #F2F2F6; display: flex; align-items: center; justify-content: center">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5F6270" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+          </button>
+        </div>
+        <div style="display: flex; gap: 24px">
+          <div style="width: 140px; flex-shrink: 0; aspect-ratio: 0.72; position: relative; border-radius: 4px 12px 12px 4px; overflow: hidden; box-shadow: 0 6px 20px rgba(20,20,40,0.14); background-color: {{newColor}}; background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.045) 0 1px, transparent 1px 4px), linear-gradient(90deg, rgba(0,0,0,0.18), rgba(20,20,40,0.03) 18%, rgba(0,0,0,0.08))">
+            <div style="position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: rgba(0,0,0,0.22)"></div>
+            <div style="position: absolute; right: 18%; top: 0; bottom: 0; width: 5px; background: rgba(0,0,0,0.28)"></div>
+            <div style="position: absolute; left: 20px; right: 26%; top: 38%; background: #FFFFFF; border-radius: 6px; padding: 8px 6px; font-size: 12px; font-weight: 600; text-align: center; color: #1F2937; overflow-wrap: anywhere">{{newTitle}}</div>
+          </div>
+          <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 14px; min-width: 0">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #5F6270">
+              Titolo
+              <input type="text" placeholder="Senza titolo" value="{{newTitleRaw}}" onChange="{{onTitle}}" style="height: 44px; border: 1px solid #DCDCE3; border-radius: 10px; padding: 0 12px; font-size: 15px; font-family: inherit; color: #1F2024; outline-color: #4F5BF0">
+            </label>
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <span style="font-size: 13px; font-weight: 600; color: #5F6270">Copertina</span>
+              <div style="display: flex; gap: 9px; flex-wrap: wrap">
+                <sc-for list="{{covers}}" as="c" hint-placeholder-count="8">
+                  <button type="button" onClick="{{c.pick}}" aria-label="Copertina {{c.name}}" style="width: 30px; height: 30px; border-radius: 15px; padding: 0; background: {{c.hex}}; border: {{c.ring}}; box-shadow: inset 0 0 0 2px #FFFFFF"></button>
+                </sc-for>
+              </div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <span style="font-size: 13px; font-weight: 600; color: #5F6270">Cartella</span>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                <sc-for list="{{createFolders}}" as="f" hint-placeholder-count="3">
+                  <button type="button" onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="height: 34px; padding: 0 12px; border-radius: 17px; font-size: 13px; font-weight: 600; color: #1F2024; background: {{f.bg}}; border: {{f.ring}}">{{f.label}}</button>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 13px; font-weight: 600; color: #5F6270">Modello di carta</span>
+          <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px">
+            <sc-for list="{{papers}}" as="p" hint-placeholder-count="7">
+              <button type="button" onClick="{{p.pick}}" aria-pressed="{{p.on}}" style="padding: 6px; border-radius: 12px; background: #FFFFFF; display: flex; flex-direction: column; gap: 6px; align-items: stretch; border: {{p.ring}}">
+                <span style="display: block; height: 78px; border-radius: 4px; border: 1px solid #E7E7EC; background-color: #FFFFFF; background-image: {{p.bg}}; background-size: {{p.size}}"></span>
+                <span style="font-size: 11px; font-weight: 600; color: #1F2024; line-height: 1.2">{{p.name}}</span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px">
+          <button type="button" onClick="{{closeCreate}}" style="height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #F2F2F6; font-size: 14px; font-weight: 600; color: #1F2024">Annulla</button>
+          <button type="button" onClick="{{createOnly}}" style="height: 44px; padding: 0 18px; border: 1px solid #4F5BF0; border-radius: 22px; background: #FFFFFF; font-size: 14px; font-weight: 600; color: #4F5BF0">Crea</button>
+          <a href="Editor.html" onClick="{{createOnly}}" style="height: 44px; padding: 0 22px; border-radius: 22px; background: #4F5BF0; color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center">Crea e apri</a>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{textDialog}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(5,6,8,0.66); display: flex; align-items: center; justify-content: center; z-index: 9">
+      <div role="dialog" aria-modal="true" aria-label="{{dialogTitle}}" style="width: 440px; background: #FFFFFF; border-radius: 24px; padding: 26px; box-sizing: border-box; box-shadow: 0 20px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 18px">
+        <h2 style="font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; letter-spacing: -0.5px; margin: 0; font-size: 20px; font-weight: 700">{{dialogTitle}}</h2>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #5F6270">
+          Nome
+          <input type="text" value="{{dialogValue}}" onChange="{{onDialogValue}}" autoFocus="{{ true }}" style="height: 44px; border: 1px solid #DCDCE3; border-radius: 10px; padding: 0 12px; font-size: 15px; font-family: inherit; color: #1F2024; outline-color: #4F5BF0">
+        </label>
+        <sc-if value="{{dialogIsFolder}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; gap: 9px">
+            <sc-for list="{{folderColors}}" as="c" hint-placeholder-count="8">
+              <button type="button" onClick="{{c.pick}}" aria-label="Colore {{c.name}}" style="width: 30px; height: 30px; border-radius: 15px; padding: 0; background: {{c.hex}}; border: {{c.ring}}; box-shadow: inset 0 0 0 2px #FFFFFF"></button>
+            </sc-for>
+          </div>
+        </sc-if>
+        <div style="display: flex; justify-content: flex-end; gap: 10px">
+          <button type="button" onClick="{{closeDialog}}" style="height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #F2F2F6; font-size: 14px; font-weight: 600; color: #1F2024">Annulla</button>
+          <button type="button" onClick="{{confirmDialog}}" style="height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: #4F5BF0; color: #FFFFFF; font-size: 14px; font-weight: 600">{{dialogAction}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc></template>
+<script id="logic" type="text/plain">
+var KEY = 'scriba-lib-v1';
+var DOCS = [
+  { id: 'd1', title: 'Analisi Matematica II', color: '#1E3A8A', folder: 'f1', pages: 24, t: 9, fav: true },
+  { id: 'd2', title: 'Diario di bordo', color: '#2B8A3E', folder: 'f3', pages: 61, t: 8 },
+  { id: 'd3', title: 'Dispensa Diritto Privato', pdf: true, folder: 'f1', pages: 118, t: 7, fav: true },
+  { id: 'd4', title: 'Riunioni Q4', color: '#343A40', folder: 'f2', pages: 9, t: 6 },
+  { id: 'd5', title: 'Idee per l’app', color: '#E67700', folder: 'f2', pages: 5, t: 5, fav: true },
+  { id: 'd6', title: 'Contratto affitto', pdf: true, folder: 'f3', pages: 6, t: 4 },
+  { id: 'd7', title: 'Ricette di casa', color: '#C92A2A', folder: 'f3', pages: 14, t: 3 },
+  { id: 'd8', title: 'Spagnolo B1', color: '#0B7285', folder: 'f1', pages: 32, t: 2 },
+  { id: 'd9', title: 'Slide Fisica 1', pdf: true, folder: 'f1', pages: 42, t: 1 }
+];
+var FOLDERS = [{ id: 'f1', name: 'Università', color: '#1E3A8A' }, { id: 'f2', name: 'Lavoro', color: '#E67700' }, { id: 'f3', name: 'Personale', color: '#2B8A3E' }];
+var COVERS = [['Blu', '#1E3A8A'], ['Rosso', '#C92A2A'], ['Verde', '#2B8A3E'], ['Viola', '#862E9C'], ['Petrolio', '#0B7285'], ['Arancio', '#E67700'], ['Grafite', '#343A40'], ['Lampone', '#D6336C']];
+var PAPERS = [
+  ['lined', 'A righe', 'linear-gradient(90deg, transparent 13px, #F0B4B4 13px 14px, transparent 14px), repeating-linear-gradient(transparent 0 8px, #C9D6EA 8px 9px)', 'auto'],
+  ['grid', 'Quadretti', 'linear-gradient(#D5DEEC 1px, transparent 1px), linear-gradient(90deg, #D5DEEC 1px, transparent 1px)', '8px 8px'],
+  ['dots', 'Puntini', 'radial-gradient(#A7B1C2 1px, transparent 1.4px)', '8px 8px'],
+  ['cornell', 'Cornell', 'linear-gradient(90deg, transparent 16px, #9DB2E8 16px 17px, transparent 17px), linear-gradient(transparent 12px, #9DB2E8 12px 13px, transparent 13px), repeating-linear-gradient(transparent 0 8px, #DCE3EE 8px 9px)', 'auto'],
+  ['planner', 'Planner', 'linear-gradient(#9DB2E8 1px, transparent 1px), linear-gradient(90deg, #9DB2E8 1px, transparent 1px)', '50% 25%'],
+  ['music', 'Pentagramma', 'repeating-linear-gradient(transparent 0 2px, #8B95A7 2px 2.6px, transparent 2.6px 4px)', '100% 20px'],
+  ['blank', 'Bianca', 'none', 'auto']
+];
+var ICONS = {
+  all: 'M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5ZM4 19.5A2.5 2.5 0 0 1 6.5 17H20',
+  fav: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z',
+  pdf: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8ZM14 2v6h6'
+};
+var LAST_KEY = 'scriba-last-v1';
+var OPEN_KEY = 'scriba-open-v1';
+function storeOpen(d) { try { window.localStorage.setItem(OPEN_KEY, JSON.stringify({ id: d.id, title: d.title, color: d.pdf ? '#C92A2A' : d.color, paper: d.paper || 'lined', demo: d.id === 'd1' })); } catch (e) {} }
+function loadLast() { try { var r = window.localStorage.getItem(LAST_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+function whenText(ts) {
+  var d = new Date(ts), now = new Date(), hh = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  if (d.toDateString() === now.toDateString()) return 'oggi alle ' + hh;
+  var y = new Date(now.getTime() - 86400000);
+  if (d.toDateString() === y.toDateString()) return 'ieri alle ' + hh;
+  return 'il ' + ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + ' alle ' + hh;
+}
+var DAY = 86400000, NOW = Date.UTC(2026, 10, 26, 18, 0);
+
+function fmtDate(ts) {
+  var d = new Date(ts);
+  return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + String(d.getFullYear()).slice(-2);
+}
+function initialData() {
+  return {
+    docs: DOCS.map(function (d) { return Object.assign({ color: '#FFFFFF', fav: false, trashed: false, updated: NOW - (10 - d.t) * DAY * 0.8 }, d); }),
+    folders: FOLDERS.map(function (f) { return Object.assign({}, f); })
+  };
+}
+function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    var data = null;
+    try { var raw = window.localStorage.getItem(KEY); if (raw) data = JSON.parse(raw); } catch (e) { data = null; }
+    if (!data || !data.docs || !data.folders) data = initialData();
+    var self = this;
+    this.last = loadLast();
+    this.onStorage = function (e) { if (!e || !e.key || e.key === LAST_KEY) { self.last = loadLast(); self.forceUpdate(); } };
+    this.state = {
+      docs: data.docs, folders: data.folders,
+      q: '', section: 'all', folder: null, sort: 'recent', view: 'grid', menuFor: null,
+      createOpen: false, newTitle: '', newColor: '#1E3A8A', paper: 'lined', newFolder: 'f1',
+      dialog: null, dialogValue: '', dialogColor: '#862E9C', toast: '', undoData: null
+    };
+  }
+  componentDidMount() { window.addEventListener('storage', this.onStorage); window.addEventListener('focus', this.onStorage); }
+  componentWillUnmount() { clearTimeout(this.toastT); window.removeEventListener('storage', this.onStorage); window.removeEventListener('focus', this.onStorage); }
+
+  persist(docs, folders) {
+    try { window.localStorage.setItem(KEY, JSON.stringify({ docs: docs, folders: folders })); } catch (e) {}
+  }
+  update(patch, toast, undoable) {
+    var self = this;
+    var docs = patch.docs || this.state.docs, folders = patch.folders || this.state.folders;
+    var undoData = undoable ? { docs: this.state.docs, folders: this.state.folders } : null;
+    this.persist(docs, folders);
+    this.setState(Object.assign({}, patch, { menuFor: null, toast: toast || '', undoData: undoData }));
+    clearTimeout(this.toastT);
+    if (toast) this.toastT = setTimeout(function () { self.setState({ toast: '', undoData: null }); }, 4000);
+  }
+  editDoc(id, fn) {
+    return this.state.docs.map(function (d) { return d.id === id ? fn(Object.assign({}, d)) : d; });
+  }
+  folderName(id) {
+    var f = this.state.folders.filter(function (x) { return x.id === id; })[0];
+    return f ? f.name : 'Nessuna cartella';
+  }
+
+  createDoc(open) {
+    var st = this.state;
+    var doc = { id: uid('d'), title: st.newTitle.trim() || 'Senza titolo', color: st.newColor, folder: st.newFolder, pages: 1, fav: false, trashed: false, paper: st.paper, updated: Date.now() };
+    if (open) storeOpen(doc);
+    this.update({ docs: [doc].concat(st.docs), createOpen: false, newTitle: '', section: 'all', folder: null }, open ? '' : '«' + doc.title + '» creato', !open);
+  }
+
+  renderVals() {
+    var self = this, st = this.state;
+    var q = (st.q || '').trim().toLowerCase();
+    var live = st.docs.filter(function (d) { return !d.trashed; });
+    var trashed = st.docs.filter(function (d) { return d.trashed; });
+    var inTrash = st.section === 'trash';
+    var list = (inTrash ? trashed : live).filter(function (d) {
+      if (!inTrash && st.folder && d.folder !== st.folder) return false;
+      if (st.section === 'fav' && !d.fav) return false;
+      if (st.section === 'pdf' && !d.pdf) return false;
+      return !q || d.title.toLowerCase().indexOf(q) !== -1;
+    });
+    list = list.slice().sort(st.sort === 'az'
+      ? function (a, b) { return a.title.localeCompare(b.title, 'it'); }
+      : function (a, b) { return b.updated - a.updated; });
+    var on = '#ECECF1', off = 'transparent';
+    var currentFolder = st.folders.filter(function (f) { return f.id === st.folder; })[0];
+    var heading = inTrash ? 'Cestino' : currentFolder ? currentFolder.name : (st.section === 'fav' ? 'Preferiti' : st.section === 'pdf' ? 'PDF importati' : 'Tutti i documenti');
+    var sections = [['all', 'Tutti i documenti', live.length], ['fav', 'Preferiti', live.filter(function (d) { return d.fav; }).length], ['pdf', 'PDF importati', live.filter(function (d) { return d.pdf; }).length]];
+    var dlg = st.dialog;
+    return {
+      showResume: !!self.last && !inTrash && !st.folder && st.section === 'all' && !q,
+      resumeTitle: self.last ? self.last.title : '',
+      openResume: function () { var l = self.last; if (!l) return; var d = st.docs.filter(function (x) { return x.id === l.id; })[0]; storeOpen(d || { id: l.id || 'd1', title: l.title, color: l.color || '#1E3A8A' }); },
+      resumeMeta: self.last ? 'Pagina ' + self.last.page + ' di ' + self.last.pages + ' · modificato ' + whenText(self.last.time) : '',
+      resumePaperBg: (function () { var pp = self.last && PAPERS.filter(function (p) { return p[0] === self.last.paper; })[0]; return pp ? pp[2] : PAPERS[0][2]; })(),
+      resumePaperSize: (function () { var pp = self.last && PAPERS.filter(function (p) { return p[0] === self.last.paper; })[0]; return pp ? pp[3] : 'auto'; })(),
+      sections: sections.map(function (s) {
+        var active = !st.folder && st.section === s[0];
+        return { label: s[1], count: s[2], icon: ICONS[s[0]], bg: active ? on : off, fg: active ? '#1F2024' : '#4A4D57', pick: function () { self.setState({ section: s[0], folder: null, menuFor: null }); } };
+      }),
+      folders: st.folders.map(function (f) {
+        var active = st.folder === f.id && !inTrash;
+        return { label: f.name, dot: f.color, count: live.filter(function (d) { return d.folder === f.id; }).length, bg: active ? on : off, fg: active ? '#1F2024' : '#4A4D57', pick: function () { self.setState({ folder: f.id, section: 'all', menuFor: null }); } };
+      }),
+      pickTrash: function () { self.setState({ section: 'trash', folder: null, menuFor: null }); },
+      trashBg: inTrash ? on : off, trashFg: inTrash ? '#1F2024' : '#4A4D57',
+      trashCount: trashed.length,
+      inTrash: inTrash, trashEmpty: trashed.length === 0,
+      emptyTrash: function () { self.update({ docs: self.state.docs.filter(function (d) { return !d.trashed; }) }, 'Cestino svuotato', true); },
+      heading: heading,
+      subheading: (list.length === 1 ? '1 documento' : list.length + ' documenti') + (inTrash ? ' · i documenti nel cestino si possono ripristinare' : ''),
+      query: st.q,
+      onSearch: function (e) { self.setState({ q: e.target.value }); },
+      items: list.map(function (d) {
+        var menuOpen = st.menuFor === d.id;
+        return {
+          title: d.title, folder: self.folderName(d.folder), pages: d.pages, date: fmtDate(d.updated),
+          meta: d.pages + ' pag. · ' + fmtDate(d.updated),
+          href: inTrash ? '#' : 'Editor.html',
+          color: d.pdf ? '#FFFFFF' : d.color, listColor: d.pdf ? '#1F2024' : d.color,
+          opacity: inTrash ? '0.55' : '1',
+          isPdf: !!d.pdf, isNotebook: !d.pdf,
+          radius: d.pdf ? '6px' : '4px 12px 12px 4px',
+          fav: !!d.fav, starFill: d.fav ? '#F2B705' : 'none',
+          starLabel: d.fav ? 'Togli dai preferiti ' + d.title : 'Aggiungi ai preferiti ' + d.title,
+          notTrash: !inTrash, inTrash: inTrash,
+          menuOpen: menuOpen,
+          open: function (e) { if (inTrash) { if (e) e.preventDefault(); return; } storeOpen(d); },
+          openMenu: function () { self.setState({ menuFor: menuOpen ? null : d.id }); },
+          toggleStar: function () { self.update({ docs: self.editDoc(d.id, function (x) { x.fav = !x.fav; return x; }) }); },
+          rename: function () { self.setState({ dialog: { kind: 'rename', id: d.id }, dialogValue: d.title, menuFor: null }); },
+          duplicate: function () {
+            var copy = Object.assign({}, d, { id: uid('d'), title: d.title + ' (copia)', fav: false, updated: Date.now() });
+            self.update({ docs: [copy].concat(self.state.docs) }, 'Creata «' + copy.title + '»', true);
+          },
+          moveTargets: self.state.folders.map(function (f) {
+            return { label: f.name, dot: f.color, check: f.id === d.folder ? '✓' : '', pick: function () {
+              self.update({ docs: self.editDoc(d.id, function (x) { x.folder = f.id; x.updated = Date.now(); return x; }) }, 'Spostato in ' + f.name, true);
+            } };
+          }),
+          trash: function () { self.update({ docs: self.editDoc(d.id, function (x) { x.trashed = true; return x; }) }, '«' + d.title + '» spostato nel cestino', true); },
+          restore: function () { self.update({ docs: self.editDoc(d.id, function (x) { x.trashed = false; return x; }) }, '«' + d.title + '» ripristinato', true); },
+          destroy: function () { self.update({ docs: self.state.docs.filter(function (x) { return x.id !== d.id; }) }, '«' + d.title + '» eliminato', true); }
+        };
+      }),
+      noResults: list.length === 0,
+      emptyText: inTrash ? 'Il cestino è vuoto.' : q ? 'Nessun documento con «' + st.q + '» nel titolo.' : 'Nessun documento qui. Crea un quaderno o importa un PDF.',
+      showNewTile: !q && !inTrash && st.section !== 'pdf',
+      anyMenu: !!st.menuFor,
+      closeMenu: function () { self.setState({ menuFor: null }); },
+      hasToast: !!st.toast, toast: st.toast, canUndo: !!st.undoData,
+      undo: function () {
+        var u = self.state.undoData; if (!u) return;
+        self.persist(u.docs, u.folders);
+        self.setState({ docs: u.docs, folders: u.folders, undoData: null, toast: 'Azione annullata' });
+      },
+      onImport: function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var title = file.name.replace(/\.pdf$/i, '');
+        var doc = { id: uid('d'), title: title, pdf: true, color: '#FFFFFF', folder: self.state.folder || 'f1', pages: Math.max(1, Math.round(file.size / 60000)), fav: false, trashed: false, updated: Date.now() };
+        e.target.value = '';
+        self.update({ docs: [doc].concat(self.state.docs), section: 'all' }, 'PDF «' + title + '» importato', true);
+      },
+      isRecent: st.sort === 'recent', isAz: st.sort === 'az',
+      recentBg: st.sort === 'recent' ? '#DCDCE3' : 'transparent', azBg: st.sort === 'az' ? '#DCDCE3' : 'transparent',
+      sortRecent: function () { self.setState({ sort: 'recent' }); }, sortAz: function () { self.setState({ sort: 'az' }); },
+      isGrid: st.view === 'grid', isList: st.view === 'list',
+      gridBg: st.view === 'grid' ? '#DCDCE3' : 'transparent', listBg: st.view === 'list' ? '#DCDCE3' : 'transparent',
+      viewGrid: function () { self.setState({ view: 'grid' }); }, viewList: function () { self.setState({ view: 'list' }); },
+      createOpen: st.createOpen,
+      openCreate: function () { self.setState({ createOpen: true, newFolder: self.state.folder || (self.state.folders[0] && self.state.folders[0].id) }); },
+      closeCreate: function () { self.setState({ createOpen: false }); },
+      createOnly: function (e) { var open = !!(e && e.currentTarget && e.currentTarget.tagName === 'A'); self.createDoc(open); },
+      onTitle: function (e) { self.setState({ newTitle: e.target.value }); },
+      newTitleRaw: st.newTitle,
+      newTitle: st.newTitle.trim() || 'Senza titolo',
+      newColor: st.newColor,
+      covers: COVERS.map(function (c) {
+        return { name: c[0], hex: c[1], ring: c[1] === st.newColor ? '3px solid #1F2024' : '1px solid rgba(20,20,40,0.2)', pick: function () { self.setState({ newColor: c[1] }); } };
+      }),
+      createFolders: st.folders.map(function (f) {
+        var sel = st.newFolder === f.id;
+        return { label: f.name, on: sel, bg: sel ? '#EEF0FF' : '#F2F2F6', ring: sel ? '1px solid #4F5BF0' : '1px solid #DCDCE3', pick: function () { self.setState({ newFolder: f.id }); } };
+      }),
+      papers: PAPERS.map(function (p) {
+        var sel = st.paper === p[0];
+        return { name: p[1], bg: p[2], size: p[3], on: sel, ring: sel ? '2px solid #4F5BF0' : '2px solid #E7E7EC', pick: function () { self.setState({ paper: p[0] }); } };
+      }),
+      openFolder: function () { self.setState({ dialog: { kind: 'folder' }, dialogValue: '', dialogColor: '#862E9C' }); },
+      textDialog: !!dlg,
+      dialogIsFolder: !!dlg && dlg.kind === 'folder',
+      dialogTitle: dlg && dlg.kind === 'folder' ? 'Nuova cartella' : 'Rinomina documento',
+      dialogAction: dlg && dlg.kind === 'folder' ? 'Crea cartella' : 'Salva',
+      dialogValue: st.dialogValue,
+      onDialogValue: function (e) { self.setState({ dialogValue: e.target.value }); },
+      folderColors: COVERS.map(function (c) {
+        return { name: c[0], hex: c[1], ring: c[1] === st.dialogColor ? '3px solid #1F2024' : '1px solid rgba(20,20,40,0.2)', pick: function () { self.setState({ dialogColor: c[1] }); } };
+      }),
+      closeDialog: function () { self.setState({ dialog: null }); },
+      confirmDialog: function () {
+        var name = self.state.dialogValue.trim();
+        var d = self.state.dialog;
+        if (!name) { self.setState({ dialog: null }); return; }
+        if (d.kind === 'folder') {
+          var f = { id: uid('f'), name: name, color: self.state.dialogColor };
+          self.update({ folders: self.state.folders.concat([f]), dialog: null, folder: f.id, section: 'all' }, 'Cartella «' + name + '» creata', true);
+        } else {
+          self.update({ docs: self.editDoc(d.id, function (x) { x.title = name; x.updated = Date.now(); return x; }), dialog: null }, 'Rinominato in «' + name + '»', true);
+        }
+      }
+    };
+  }
+}
+</script>
+<script>ScribaDC.mount(document.getElementById('app'), document.getElementById('tpl').innerHTML, document.getElementById('logic').textContent);</script>
+</body></html>

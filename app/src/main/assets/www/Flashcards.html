@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Scriba – Flashcard</title>
+<link rel="stylesheet" href="fonts.css">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#F4F4F7;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}#app{height:100%}
+body{-webkit-user-select:none;user-select:none}input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}</style>
+<script>
+(function(){
+  var orig = HTMLAnchorElement.prototype.click;
+  function send(name, dataUrl){ try { AndroidBridge.saveFile(name, dataUrl); } catch(e){} }
+  HTMLAnchorElement.prototype.click = function(){
+    if (window.AndroidBridge && this.hasAttribute('download')) {
+      var name = this.getAttribute('download') || 'scriba-file', href = this.href;
+      if (href.indexOf('data:') === 0) { send(name, href); return; }
+      if (href.indexOf('blob:') === 0) {
+        fetch(href).then(function(r){ return r.blob(); }).then(function(b){
+          var fr = new FileReader(); fr.onload = function(){ send(name, fr.result); }; fr.readAsDataURL(b);
+        });
+        return;
+      }
+    }
+    return orig.apply(this, arguments);
+  };
+  document.addEventListener('contextmenu', function(e){ if (e.target && e.target.tagName === 'CANVAS') e.preventDefault(); });
+})();</script>
+<script src="runtime.js"></script>
+</head><body><div id="app"></div>
+<template id="tpl"><x-dc>
+<helmet>
+
+
+<style>
+body{margin:0}
+*{scrollbar-width:thin;scrollbar-color:#DCDCE3 transparent}
+*::-webkit-scrollbar{width:8px;height:8px}*::-webkit-scrollbar-thumb{background:#DCDCE3;border-radius:4px}*::-webkit-scrollbar-track{background:transparent}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:24px}
+.mi:hover{background:#F2F2F6}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; display: flex; background: #F4F4F7; font-family: 'Instrument Sans', Inter, system-ui, sans-serif; color: #1F2024; overflow: hidden">
+
+  <aside style="width: 280px; flex-shrink: 0; background: #FAFAFB; padding: 20px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px">
+    <a href="index.html" style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 14px; font-weight: 600; color: #5F6270; border-radius: 10px">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"></path></svg>
+      Libreria
+    </a>
+    <h1 style="font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; letter-spacing: -0.5px; margin: 14px 10px 6px; font-size: 24px; font-weight: 700; letter-spacing: -0.3px">Studio</h1>
+    <p style="margin: 0 10px 14px; font-size: 13px; line-height: 1.5; color: #6B6E78">Mazzi creati dai tuoi quaderni. Gira la carta, poi dì se la sapevi.</p>
+    <sc-for list="{{decks}}" as="d" hint-placeholder-count="3">
+      <button type="button" onClick="{{d.pick}}" aria-pressed="{{d.on}}" style="text-align: left; border: 0; border-radius: 14px; padding: 14px; display: flex; gap: 12px; align-items: center; background: {{d.bg}}; box-shadow: {{d.shadow}}">
+        <span style="width: 34px; height: 46px; flex-shrink: 0; border-radius: 3px 7px 7px 3px; background: {{d.color}}; box-shadow: 0 1px 3px rgba(0,0,0,0.2)"></span>
+        <span style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+          <span style="font-size: 14px; font-weight: 600; color: #1F2024">{{d.name}}</span>
+          <span style="font-size: 12px; color: #6B6E78">{{d.meta}}</span>
+        </span>
+      </button>
+    </sc-for>
+    <div style="margin: 14px 4px 0; padding: 14px; border-radius: 14px; border: 1px dashed #DCDCE3; font-size: 12px; line-height: 1.5; color: #5F6270">
+      <div style="font-weight: 700; color: #1F2024; margin-bottom: 4px">Crea carte dai tuoi appunti</div>
+      Nell’editor scrivi una nota con la domanda nella prima riga e la risposta sotto, poi tocca «Crea flashcard».
+    </div>
+  </aside>
+
+  <main style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; padding: 28px 48px 32px; box-sizing: border-box; gap: 22px">
+    <div style="display: flex; align-items: center; gap: 16px">
+      <div style="flex-grow: 1">
+        <div style="font-size: 13px; font-weight: 600; color: #6B6E78">{{deckSource}}</div>
+        <div style="font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; letter-spacing: -0.5px; font-size: 28px; font-weight: 700; margin-top: 2px">{{deckName}}</div>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <span style="height: 34px; padding: 0 12px; border-radius: 17px; background: #E6F6EA; color: #1E7A3A; font-size: 13px; font-weight: 700; display: flex; align-items: center">Lo so · {{known}}</span>
+        <span style="height: 34px; padding: 0 12px; border-radius: 17px; background: #FFF1E0; color: #B35A00; font-size: 13px; font-weight: 700; display: flex; align-items: center">Da ripassare · {{review}}</span>
+      </div>
+      <button type="button" class="mi" onClick="{{shuffle}}" style="height: 40px; padding: 0 14px; border: 1px solid #DCDCE3; border-radius: 20px; background: #FFFFFF; font-size: 13px; font-weight: 600; color: #1F2024; display: flex; align-items: center; gap: 6px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
+        Mescola
+      </button>
+      <button type="button" class="mi" onClick="{{restart}}" style="height: 40px; padding: 0 14px; border: 1px solid #DCDCE3; border-radius: 20px; background: #FFFFFF; font-size: 13px; font-weight: 600; color: #1F2024">Ricomincia</button>
+    </div>
+
+    <div style="height: 8px; border-radius: 4px; background: #F2F2F6; overflow: hidden" role="progressbar" aria-label="Avanzamento del mazzo" aria-valuenow="{{progressNum}}" aria-valuemin="0" aria-valuemax="100">
+      <div style="height: 100%; border-radius: 4px; background: #4F5BF0; width: {{progress}}"></div>
+    </div>
+
+    <sc-if value="{{studying}}" hint-placeholder-val="{{ true }}">
+      <div style="flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px">
+        <div style="display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; color: #6B6E78">Carta {{position}}
+          <sc-if value="{{canRemove}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{removeCard}}" style="height: 28px; padding: 0 10px; border: 1px solid #DCDCE3; border-radius: 14px; background: transparent; color: #D93A30; font-size: 12px; font-weight: 600">Rimuovi carta</button></sc-if>
+          <sc-if value="{{cardFrom}}" hint-placeholder-val="{{ false }}"><span style="font-weight: 500; color: #8A8D97">· {{cardFrom}}</span></sc-if>
+        </div>
+        <button type="button" onClick="{{flip}}" aria-label="{{flipLabel}}" style="width: 680px; height: 380px; border: 0; padding: 0; background: transparent; perspective: 1600px">
+          <div style="position: relative; width: 100%; height: 100%; transition: transform .5s cubic-bezier(.2,.7,.2,1); transform-style: preserve-3d; transform: {{rotation}}">
+            <div class="face" style="background: #FFFFFF; box-shadow: 0 4px 10px rgba(0,0,0,0.06), 0 18px 44px rgba(0,0,0,0.1); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px; box-sizing: border-box; gap: 18px; background-image: repeating-linear-gradient(transparent 0 35px, #E4EAF4 35px 36px)">
+              <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.6px; color: #4F5BF0">DOMANDA</span>
+              <span style="font-family: Caveat, cursive; font-size: 40px; font-weight: 700; line-height: 1.15; text-align: center; color: #1F2937">{{front}}</span>
+              <span style="font-size: 13px; color: #6B6E78">Tocca per girare</span>
+            </div>
+            <div class="face" style="background: #4F5BF0; color: #FFFFFF; transform: rotateY(180deg); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px; box-sizing: border-box; gap: 18px">
+              <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.6px; color: #C9D2FF">RISPOSTA</span>
+              <span style="font-family: Caveat, cursive; font-size: 36px; font-weight: 500; line-height: 1.2; text-align: center">{{back}}</span>
+            </div>
+          </div>
+        </button>
+        <div style="display: flex; align-items: center; gap: 14px">
+          <button type="button" onClick="{{prev}}" disabled="{{prevDisabled}}" aria-label="Carta precedente" style="width: 52px; height: 52px; border: 1px solid #DCDCE3; border-radius: 26px; background: #FFFFFF; color: #5F6270; display: flex; align-items: center; justify-content: center">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+          </button>
+          <button type="button" onClick="{{markReview}}" style="height: 52px; padding: 0 24px; border: 0; border-radius: 26px; background: #FFF1E0; color: #B35A00; font-size: 15px; font-weight: 700">Da ripassare</button>
+          <button type="button" onClick="{{markKnown}}" style="height: 52px; padding: 0 28px; border: 0; border-radius: 26px; background: #2B8A3E; color: #FFFFFF; font-size: 15px; font-weight: 700">Lo so</button>
+          <button type="button" onClick="{{next}}" aria-label="Salta la carta" style="width: 52px; height: 52px; border: 1px solid #DCDCE3; border-radius: 26px; background: #FFFFFF; color: #5F6270; display: flex; align-items: center; justify-content: center">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+          </button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+      <div style="flex-grow: 1; display: flex; align-items: center; justify-content: center">
+        <div style="width: 560px; background: #FFFFFF; border-radius: 24px; padding: 40px; box-sizing: border-box; box-shadow: 0 18px 44px rgba(0,0,0,0.1); display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center">
+          <div style="font-family: Caveat, cursive; font-size: 46px; font-weight: 700; color: #4F5BF0">Mazzo completato!</div>
+          <div style="font-size: 15px; color: #5F6270; line-height: 1.5">{{summary}}</div>
+          <div style="display: flex; gap: 10px; margin-top: 8px">
+            <button type="button" onClick="{{reviewHard}}" disabled="{{noHard}}" style="height: 48px; padding: 0 22px; border: 0; border-radius: 24px; background: #FFF1E0; color: #B35A00; font-size: 14px; font-weight: 700">Ripassa le difficili</button>
+            <button type="button" onClick="{{restart}}" style="height: 48px; padding: 0 22px; border: 0; border-radius: 24px; background: #4F5BF0; color: #FFFFFF; font-size: 14px; font-weight: 700">Ricomincia il mazzo</button>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+  </main>
+</div>
+</x-dc></template>
+<script id="logic" type="text/plain">
+var DECKS = [
+  { id: 'a', name: 'Integrali doppi', source: 'Da «Analisi Matematica II»', color: '#1E3A8A', cards: [
+    ['Cosa dice il teorema di Fubini?', 'Se f è continua su un rettangolo, l’integrale doppio si calcola come due integrali semplici, in qualunque ordine.'],
+    ['∬ xy dA su [0,1] × [0,2]', '= 1'],
+    ['Cos’è lo jacobiano in coordinate polari?', '|J| = r  →  dA = r dr dθ'],
+    ['Area di D con un integrale doppio', 'Area(D) = ∬_D 1 dA'],
+    ['Quando conviene passare in polari?', 'Quando il dominio è un cerchio, una corona o un settore circolare.'],
+    ['Dominio normale rispetto a x', 'a ≤ x ≤ b,  g₁(x) ≤ y ≤ g₂(x)'],
+    ['∬ (x² + y²) dA sul disco di raggio 1', '= π / 2'],
+    ['Simmetria: ∬ x dA su un dominio simmetrico rispetto a y', '= 0, perché x è dispari']
+  ] },
+  { id: 's', name: 'Spagnolo B1 · verbi', source: 'Da «Spagnolo B1»', color: '#0B7285', cards: [
+    ['Tener – presente, yo', 'tengo'], ['Ir – pretérito, nosotros', 'fuimos'], ['Hacer – futuro, ellos', 'harán'],
+    ['Decir – participio', 'dicho'], ['Poner – imperativo, tú', 'pon'], ['Saber – presente, yo', 'sé']
+  ] },
+  { id: 'd', name: 'Diritto privato · contratti', source: 'Da «Dispensa Diritto Privato»', color: '#B42318', cards: [
+    ['Elementi essenziali del contratto (art. 1325 c.c.)', 'Accordo, causa, oggetto, forma (quando prescritta).'],
+    ['Differenza tra nullità e annullabilità', 'La nullità è radicale e la fa valere chiunque; l’annullabilità solo la parte tutelata, entro 5 anni.'],
+    ['Cos’è la caparra confirmatoria?', 'Somma data alla firma: se una parte non adempie, l’altra può recedere e trattenerla (o chiedere il doppio).'],
+    ['Quando si conclude un contratto?', 'Quando chi ha fatto la proposta ha conoscenza dell’accettazione.'],
+    ['Cos’è la rescissione?', 'Rimedio per contratti conclusi in stato di pericolo o di bisogno con sproporzione delle prestazioni.']
+  ] }
+];
+
+function order(n) { var a = []; for (var i = 0; i < n; i++) a.push(i); return a; }
+var CARDS_KEY = 'scriba-cards-v1';
+function loadCards() { try { var r = window.localStorage.getItem(CARDS_KEY); return r ? JSON.parse(r) : []; } catch (e) { return []; } }
+function allDecks(custom) {
+  if (!custom.length) return DECKS;
+  return [{ id: 'mine', name: 'Dalle tue note', source: 'Create nell’editor', color: '#4F5BF0', custom: true, cards: custom.map(function (c) { return [c.q, c.a, c.from, c.id]; }) }].concat(DECKS);
+}
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.custom = loadCards();
+    var first = allDecks(this.custom)[0];
+    this.state = { deck: first.id, order: order(first.cards.length), idx: 0, flipped: false, marks: {} };
+    var self = this;
+    this.onStorage = function (e) { if (!e || e.key === CARDS_KEY) self.reload(); };
+  }
+  componentDidMount() { window.addEventListener('storage', this.onStorage); window.addEventListener('focus', this.onStorage); }
+  componentWillUnmount() { window.removeEventListener('storage', this.onStorage); window.removeEventListener('focus', this.onStorage); }
+  reload() {
+    var had = this.custom.length;
+    this.custom = loadCards();
+    if (this.state.deck === 'mine' && !this.custom.length) { this.setDeck(DECKS[0].id); return; }
+    if (this.state.deck === 'mine') { var n = this.custom.length; this.setState({ order: this.state.order.filter(function (i) { return i < n; }).concat(order(n).filter(function (i) { return i >= had; })) }); return; }
+    this.forceUpdate();
+  }
+  decks() { return allDecks(this.custom); }
+  deck() { var id = this.state.deck; return this.decks().filter(function (d) { return d.id === id; })[0] || this.decks()[0]; }
+  setDeck(id, ord) {
+    var d = this.decks().filter(function (x) { return x.id === id; })[0];
+    this.setState({ deck: id, order: ord || order(d.cards.length), idx: 0, flipped: false, marks: ord ? this.state.marks : {} });
+  }
+  mark(val) {
+    var st = this.state, card = st.order[st.idx], m = Object.assign({}, st.marks);
+    m[card] = val;
+    this.setState({ marks: m, idx: st.idx + 1, flipped: false });
+  }
+  renderVals() {
+    var self = this, st = this.state, deck = this.deck();
+    var total = st.order.length, done = st.idx >= total;
+    var card = done ? null : deck.cards[st.order[st.idx]];
+    var known = 0, review = 0;
+    Object.keys(st.marks).forEach(function (k) { if (st.marks[k] === 'k') known++; else if (st.marks[k] === 'r') review++; });
+    var hard = Object.keys(st.marks).filter(function (k) { return st.marks[k] === 'r'; }).map(Number);
+    var pct = total ? Math.round(Math.min(st.idx, total) / total * 100) : 0;
+    return {
+      decks: this.decks().map(function (d) {
+        var on = d.id === st.deck;
+        return { name: d.name, meta: d.cards.length + ' carte · ' + d.source.replace('Da ', ''), color: d.color, on: on, bg: on ? '#F0F0F4' : 'transparent', shadow: on ? 'inset 3px 0 0 #4F5BF0' : 'none', pick: function () { self.setDeck(d.id); } };
+      }),
+      deckName: deck.name, deckSource: deck.source,
+      known: known, review: review,
+      progress: pct + '%', progressNum: pct,
+      studying: !done, done: done,
+      position: Math.min(st.idx + 1, total) + ' di ' + total,
+      front: card ? card[0] : '', back: card ? card[1] : '',
+      cardFrom: card && card[2] ? card[2] : '',
+      canRemove: !!(card && deck.custom),
+      removeCard: function () {
+        if (!card || !card[3]) return;
+        var left = loadCards().filter(function (c) { return c.id !== card[3]; });
+        try { window.localStorage.setItem(CARDS_KEY, JSON.stringify(left)); } catch (e) {}
+        self.custom = left;
+        if (!left.length) { self.setDeck(DECKS[0].id); return; }
+        self.setDeck('mine');
+      },
+      rotation: st.flipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
+      flipLabel: st.flipped ? 'Mostra la domanda' : 'Mostra la risposta',
+      flip: function () { self.setState({ flipped: !self.state.flipped }); },
+      prev: function () { self.setState({ idx: Math.max(0, self.state.idx - 1), flipped: false }); },
+      prevDisabled: st.idx === 0,
+      next: function () { self.setState({ idx: self.state.idx + 1, flipped: false }); },
+      markKnown: function () { self.mark('k'); },
+      markReview: function () { self.mark('r'); },
+      shuffle: function () {
+        var a = order(deck.cards.length);
+        for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+        self.setState({ order: a, idx: 0, flipped: false, marks: {} });
+      },
+      restart: function () { self.setDeck(st.deck); },
+      summary: 'Hai detto «Lo so» a ' + known + ' carte su ' + total + (review ? ' e ne hai ' + review + ' da ripassare.' : '. Ottimo lavoro!'),
+      noHard: hard.length === 0,
+      reviewHard: function () { if (hard.length) self.setState({ order: hard, idx: 0, flipped: false, marks: {} }); }
+    };
+  }
+}
+</script>
+<script>ScribaDC.mount(document.getElementById('app'), document.getElementById('tpl').innerHTML, document.getElementById('logic').textContent);</script>
+</body></html>
