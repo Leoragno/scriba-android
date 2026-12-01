@@ -159,9 +159,7 @@ textarea:focus{outline:none}
               <sc-for list="{{colors}}" as="c" hint-placeholder-count="6">
                 <button type="button" aria-label="Colore {{c.name}}" aria-pressed="{{c.on}}" onClick="{{c.pick}}" style="width: 30px; height: 30px; border-radius: 15px; padding: 0; box-sizing: border-box; border: {{c.ring}}; background: {{c.hex}}; box-shadow: inset 0 0 0 3px #FFFFFF"></button>
               </sc-for>
-              <label title="Colore personalizzato" style="width: 30px; height: 30px; border-radius: 15px; position: relative; box-sizing: border-box; border: {{customRing}}; background: conic-gradient(#FF6B6B, #FFD43B, #69DB7C, #4DABF7, #9775FA, #FF6B6B); box-shadow: inset 0 0 0 3px #FFFFFF">
-                <input type="color" aria-label="Colore personalizzato" onChange="{{onCustomColor}}" style="position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; padding: 0; border: 0; cursor: pointer">
-              </label>
+              <button type="button" title="Colore personalizzato" aria-label="Colore personalizzato" aria-expanded="{{wheelOpen}}" onClick="{{openWheel}}" style="width: 30px; height: 30px; border-radius: 15px; padding: 0; box-sizing: border-box; border: {{customRing}}; background: conic-gradient(#FF6B6B, #FFD43B, #69DB7C, #4DABF7, #9775FA, #FF6B6B); box-shadow: inset 0 0 0 3px #FFFFFF"></button>
             </sc-if>
             <sc-if value="{{showEraserModes}}" hint-placeholder-val="{{ false }}">
               <div role="group" aria-label="Tipo di gomma" style="display: flex; background: #F2F2F6; border-radius: 18px; padding: 2px">
@@ -266,6 +264,38 @@ textarea:focus{outline:none}
         </div>
         <div style="font-size: 13px; font-weight: 700; color: #1F2024; font-variant-numeric: tabular-nums">{{bubbleText}}</div>
         <div style="font-size: 11px; color: #6B6E78; margin-top: -6px">grandezza reale sulla pagina</div>
+      </div>
+    </sc-if>
+    <sc-if value="{{wheelOpen}}" hint-placeholder-val="{{ false }}">
+      <div onPointerDown="{{cancelWheel}}" style="position: fixed; inset: 0; z-index: 10; background: rgba(20,20,40,0.12)"></div>
+      <div role="dialog" aria-label="Scegli un colore" style="position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); z-index: 11; width: 312px; max-width: calc(100vw - 20px); box-sizing: border-box; background: #FFFFFF; border: 1px solid #ECECF1; border-radius: 24px; box-shadow: 0 20px 50px rgba(20,20,40,0.22); padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <div style="font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; font-size: 17px; font-weight: 700; flex-grow: 1">{{wheelTitle}}</div>
+          <div aria-hidden="true" style="display: flex; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px rgba(20,20,40,0.1)">
+            <span title="Prima" style="width: 34px; height: 28px; background: {{wheelOld}}"></span>
+            <span title="Adesso" style="width: 34px; height: 28px; background: {{wheelHex}}"></span>
+          </div>
+        </div>
+        <canvas ref="{{setWheel}}" width="480" height="480" onPointerDown="{{wheelDown}}" onPointerMove="{{wheelMove}}" onPointerUp="{{wheelUp}}" onPointerCancel="{{wheelUp}}" aria-label="Ruota dei colori: tocca o trascina" style="width: 240px; height: 240px; align-self: center; touch-action: none; border-radius: 50%; cursor: crosshair"></canvas>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #6B6E78">Luminosità
+          <input type="range" min="0" max="100" step="1" value="{{wheelV}}" onChange="{{onWheelV}}" aria-label="Luminosità" style="width: 100%; height: 26px; accent-color: {{wheelHex}}">
+        </label>
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="font-size: 12px; font-weight: 600; color: #6B6E78">Codice</span>
+          <input type="text" aria-label="Codice colore" value="{{wheelHex}}" onChange="{{onWheelHex}}" maxLength="7" style="flex-grow: 1; height: 36px; border: 1px solid #DCDCE3; border-radius: 10px; padding: 0 10px; font-size: 14px; font-weight: 600; font-family: ui-monospace, Menlo, monospace; text-transform: uppercase">
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 12px; font-weight: 600; color: #6B6E78">{{swatchTitle}}</span>
+          <div style="display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px">
+            <sc-for list="{{wheelSwatches}}" as="sw" hint-placeholder-count="8">
+              <button type="button" onClick="{{sw.pick}}" aria-label="Colore {{sw.hex}}" style="aspect-ratio: 1; width: 100%; border-radius: 50%; padding: 0; border: {{sw.ring}}; background: {{sw.hex}}; box-shadow: inset 0 0 0 2px #FFFFFF"></button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display: flex; gap: 10px">
+          <button type="button" onClick="{{cancelWheel}}" style="flex: 1; height: 44px; border: 0; border-radius: 22px; background: #F2F2F6; font-size: 14px; font-weight: 600; color: #1F2024">Annulla</button>
+          <button type="button" onClick="{{confirmWheel}}" style="flex: 1; height: 44px; border: 0; border-radius: 22px; background: #4F5BF0; font-size: 14px; font-weight: 700; color: #FFFFFF">Usa questo colore</button>
+        </div>
       </div>
     </sc-if>
   </header>
@@ -751,6 +781,19 @@ var DEFAULT_FAVS = [
 // ---------- geometria ----------
 function uid(p) { return (p || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function hsvToHex(h, s, v) {
+  var f = function (n) { var k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  var t = function (x) { return ('0' + Math.round(x * 255).toString(16)).slice(-2); };
+  return ('#' + t(f(5)) + t(f(3)) + t(f(1))).toUpperCase();
+}
+function hexToHsv(hex) {
+  var m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return null;
+  var n = parseInt(m[1], 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, h = 0;
+  if (d) { if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+  return { h: h, s: mx ? d / mx : 0, v: mx };
+}
+var EXTRA_COLORS = ['#000000', '#5F6270', '#A0A4AE', '#8B5A2B', '#C92A2A', '#F08C00', '#2B8A3E', '#0B7285', '#1864AB', '#5F3DC4', '#E64980', '#FFFFFF', '#FFC9C9', '#FFE8A3', '#B2F2BB', '#A5D8FF'];
 function segDist(px, py, ax, ay, bx, by) {
   var dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
   var t = l2 ? clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
@@ -1043,7 +1086,41 @@ class Component extends DCLogic {
       }
     } catch (e) {}
   }
+  drawWheel() {
+    var c = this.wheelEl, w = this.state.wheel;
+    if (!c || !w) return;
+    var ctx = c.getContext('2d'), N = c.width, R = N / 2;
+    if (!this.wheelImg || this.wheelImgV !== w.v) {
+      var img = ctx.createImageData(N, N), d = img.data;
+      for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+        var dx = x - R + 0.5, dy = y - R + 0.5, r = Math.sqrt(dx * dx + dy * dy), i = (y * N + x) * 4;
+        if (r > R) { d[i + 3] = 0; continue; }
+        var h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, sat = r / R, v = w.v;
+        var f = function (n) { var k = (n + h / 60) % 6; return v - v * sat * Math.max(0, Math.min(k, 4 - k, 1)); };
+        d[i] = f(5) * 255; d[i + 1] = f(3) * 255; d[i + 2] = f(1) * 255; d[i + 3] = r > R - 1.5 ? (R - r) / 1.5 * 255 : 255;
+      }
+      this.wheelImg = img; this.wheelImgV = w.v;
+    }
+    ctx.putImageData(this.wheelImg, 0, 0);
+    var a = w.h * Math.PI / 180, mx = R + Math.cos(a) * w.s * R, my = R + Math.sin(a) * w.s * R;
+    ctx.lineWidth = 6; ctx.strokeStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(mx, my, 20, 0, 6.2832); ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(20,20,40,0.55)'; ctx.beginPath(); ctx.arc(mx, my, 24, 0, 6.2832); ctx.stroke();
+    ctx.fillStyle = hsvToHex(w.h, w.s, w.v); ctx.beginPath(); ctx.arc(mx, my, 17, 0, 6.2832); ctx.fill();
+  }
+  wheelAt(e) {
+    var r = this.wheelEl.getBoundingClientRect(), R = r.width / 2;
+    var dx = e.clientX - r.left - R, dy = e.clientY - r.top - R;
+    var w = Object.assign({}, this.state.wheel, { h: (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, s: clamp(Math.sqrt(dx * dx + dy * dy) / R, 0, 1) });
+    if (w.v < 0.15) w.v = 0.85;
+    this.applyWheel(w);
+  }
+  applyWheel(w) {
+    var hex = hsvToHex(w.h, w.s, w.v), p = { wheel: w };
+    p[w.target] = hex;
+    this.setState(p);
+  }
   componentDidUpdate(pp, ps) {
+    if (this.state.wheel) this.drawWheel(); else this.wheelImg = null;
     var st = this.state;
     if (TOOL_KEYS.some(function (k) { return ps[k] !== st[k]; })) { var t = {}; TOOL_KEYS.forEach(function (k) { t[k] = st[k]; }); store(TOOLS_KEY, t); }
     if (ps.page !== st.page) { try { window.localStorage.setItem('scriba-page-' + OPEN.id, String(st.page)); } catch (e) {} }
@@ -2738,6 +2815,34 @@ class Component extends DCLogic {
       }),
       customRing: palette.some(function (c) { return c[1] === current; }) ? '1px solid rgba(20,20,40,0.2)' : '3px solid #4F5BF0',
       onCustomColor: function (e) { var v = e.target.value; if (hl) self.setState({ hlColor: v }); else if (tape) self.setState({ tapeColor: v }); else self.setState({ penColor: v }); },
+      wheelOpen: !!st.wheel,
+      openWheel: function () {
+        var target = hl ? 'hlColor' : tape ? 'tapeColor' : 'penColor', cur = st[target], hsv = hexToHsv(cur) || { h: 220, s: 0.7, v: 0.8 };
+        self.setState({ wheel: { h: hsv.h, s: hsv.s, v: hsv.v, target: target, orig: cur } });
+      },
+      setWheel: function (el) { self.wheelEl = el; if (el) self.drawWheel(); },
+      wheelDown: function (e) { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {} self.wheelDrag = true; self.wheelAt(e); },
+      wheelMove: function (e) { if (self.wheelDrag) self.wheelAt(e); },
+      wheelUp: function () { self.wheelDrag = false; },
+      wheelTitle: hl ? 'Colore evidenziatore' : tape ? 'Colore nastro' : 'Colore penna',
+      wheelOld: st.wheel ? st.wheel.orig : '#000000',
+      wheelHex: st.wheel ? hsvToHex(st.wheel.h, st.wheel.s, st.wheel.v) : '#000000',
+      wheelV: st.wheel ? Math.round(st.wheel.v * 100) : 0,
+      onWheelV: function (e) { self.applyWheel(Object.assign({}, self.state.wheel, { v: parseFloat(e.target.value) / 100 })); },
+      onWheelHex: function (e) { var v = e.target.value.trim(); if (v[0] !== '#') v = '#' + v; var hsv = hexToHsv(v); if (hsv) self.applyWheel(Object.assign({}, self.state.wheel, hsv)); },
+      swatchTitle: load('scriba-recent-colors', []).length ? 'Usati di recente e altri colori' : 'Altri colori',
+      wheelSwatches: (function () {
+        var rec = load('scriba-recent-colors', []), list = rec.concat(EXTRA_COLORS.filter(function (c) { return rec.indexOf(c) < 0; })).slice(0, 16);
+        var curHex = st.wheel ? hsvToHex(st.wheel.h, st.wheel.s, st.wheel.v) : '';
+        return list.map(function (hex) { return { hex: hex, ring: hex === curHex ? '2px solid #4F5BF0' : '1px solid rgba(20,20,40,0.15)', pick: function () { var hsv = hexToHsv(hex); if (hsv) self.applyWheel(Object.assign({}, self.state.wheel, hsv)); } }; });
+      })(),
+      cancelWheel: function () { var w = self.state.wheel; if (!w) return; var p = { wheel: null }; p[w.target] = w.orig; self.setState(p); },
+      confirmWheel: function () {
+        var w = self.state.wheel; if (!w) return;
+        var hex = hsvToHex(w.h, w.s, w.v), rec = load('scriba-recent-colors', []).filter(function (c) { return c !== hex; });
+        store('scriba-recent-colors', [hex].concat(rec).slice(0, 8));
+        self.setState({ wheel: null });
+      },
       showSize: !!sizeCfg,
       widths: sizeCfg ? sizeCfg.presets.map(function (w) {
         var on = Math.abs(w[1] - currentW) < 0.05;
