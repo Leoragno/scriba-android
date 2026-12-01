@@ -386,8 +386,8 @@ textarea:focus{outline:none}
     <div ref="{{setWork}}" style="flex-grow: 1; min-width: 0; position: relative">
       <div ref="{{setScroller}}" style="position: absolute; top: 0; left: 0; bottom: 0; right: {{panelSpace}}; overflow: auto; touch-action: none; overscroll-behavior: contain">
         <div style="min-width: 100%; min-height: 100%; box-sizing: border-box; display: flex; padding: {{stagePad}}">
-          <div ref="{{setPageEl}}" style="margin: auto; position: relative; flex-shrink: 0; box-shadow: 0 2px 3px rgba(20,20,40,0.14), 0 24px 60px rgba(20,20,40,0.16); width: {{pageW}}; height: {{pageH}}; background: {{pageBg}}">
-            <canvas ref="{{setCanvas}}" onPointerDown="{{down}}" onPointerMove="{{move}}" onPointerUp="{{up}}" onPointerCancel="{{cancel}}" onPointerLeave="{{leave}}" onContextMenu="{{ctx}}" aria-label="Pagina su cui scrivere" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: {{cursor}}"></canvas>
+          <div ref="{{setPageEl}}" style="cursor: {{cursor}}; margin: auto; position: relative; flex-shrink: 0; box-shadow: 0 2px 3px rgba(20,20,40,0.14), 0 24px 60px rgba(20,20,40,0.16); width: {{pageW}}; height: {{pageH}}; background: {{pageBg}}">
+            <canvas ref="{{setCanvas}}" onPointerDown="{{down}}" onPointerMove="{{move}}" onPointerUp="{{up}}" onPointerCancel="{{cancel}}" onPointerLeave="{{leave}}" onContextMenu="{{ctx}}" aria-label="Pagina su cui scrivere" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; touch-action: none"></canvas>
             <div style="position: absolute; inset: 0; pointer-events: none">
               <sc-for list="{{items}}" as="it" hint-placeholder-count="0">
                 <div class="obj" role="group" aria-label="{{it.label}}" tabIndex="0" onFocus="{{it.focus}}" onBlur="{{it.blur}}" style="position: absolute; pointer-events: {{it.events}}; box-sizing: border-box; border-radius: 3px; left: {{it.left}}; top: {{it.top}}; width: {{it.width}}; height: {{it.height}}; background: {{it.bg}}; box-shadow: {{it.shadow}}; outline: {{it.selOutline}}; outline-offset: 3px">
@@ -592,7 +592,8 @@ textarea:focus{outline:none}
 </div>
 </x-dc></template>
 <script id="logic" type="text/plain">
-var W = 414, H = 585, DPR = 2, ZMIN = 0.5, ZMAX = 4;
+var W = 414, H = 585, ZMIN = 0.5, ZMAX = 6;
+var DPR = Math.min(3, Math.max(1.5, (typeof window !== 'undefined' && window.devicePixelRatio) || 2));
 var FORMATS = [['a4p', 'A4', 414, 585], ['a4l', 'A4 orizz.', 585, 414], ['a5', 'A5', 292, 414], ['letter', 'Lettera', 414, 536], ['square', 'Quadrato', 480, 480], ['wide', '16:9', 640, 360]];
 var SPACINGS = [['s', 'Stretta', 0.8], ['m', 'Media', 1], ['l', 'Larga', 1.3]];
 function dimsOf(page) { return { w: (page && page.w) || 414, h: (page && page.h) || 585 }; }
@@ -945,6 +946,7 @@ class Component extends DCLogic {
       self.scroller = el;
       if (el) {
         NATIVE.forEach(function (n) { el.addEventListener(n[0], self[n[1]], n[2]); });
+        el.addEventListener('scroll', function () { self.onScrolled(); }, { passive: true });
         if (!self.fitted) { self.fitted = true; setTimeout(function () { self.setZoom(self.fitZoom()); }, 0); }
       }
     };
@@ -1006,27 +1008,60 @@ class Component extends DCLogic {
   setting(k) { return this.state.settings[k]; }
 
   // ---------- rendering a livelli ----------
+  // La tela copre solo la parte visibile del foglio (più un margine) ed è disegnata
+  // alla risoluzione esatta dello zoom: il tratto resta nitido a ogni ingrandimento.
+  region() {
+    var z = this.zoom(), pw = W * z, ph = H * z;
+    var sc = this.scroller, pe = this.pageEl;
+    if (!sc || !pe || this.pinch || this.gpinch) return { x: 0, y: 0, w: pw, h: ph };
+    var sr = sc.getBoundingClientRect(), pr = pe.getBoundingClientRect();
+    var mx = sr.width * 0.35, my = sr.height * 0.35;
+    var x0 = Math.max(0, sr.left - pr.left - mx), y0 = Math.max(0, sr.top - pr.top - my);
+    var x1 = Math.min(pw, sr.right - pr.left + mx), y1 = Math.min(ph, sr.bottom - pr.top + my);
+    if (x1 <= x0 || y1 <= y0) return { x: 0, y: 0, w: Math.min(pw, sr.width), h: Math.min(ph, sr.height) };
+    return { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1 - x0), h: Math.ceil(y1 - y0) };
+  }
+  needsPlace() {
+    var v = this.view, sc = this.scroller, pe = this.pageEl;
+    if (!v || !sc || !pe) return true;
+    var z = this.zoom();
+    if (Math.abs(v.z - z) > 1e-6 || v.W !== W || v.H !== H) return true;
+    var sr = sc.getBoundingClientRect(), pr = pe.getBoundingClientRect();
+    var vx0 = Math.max(0, sr.left - pr.left), vy0 = Math.max(0, sr.top - pr.top);
+    var vx1 = Math.min(W * z, sr.right - pr.left), vy1 = Math.min(H * z, sr.bottom - pr.top);
+    return vx0 < v.x - 1 || vy0 < v.y - 1 || vx1 > v.x + v.w + 1 || vy1 > v.y + v.h + 1;
+  }
   resize() {
     setDims(this.page);
     if (!this.cv) return;
-    var z = this.zoom(), w = Math.round(W * z * DPR), h = Math.round(H * z * DPR);
+    var z = this.zoom(), r = this.region();
+    var w = Math.max(1, Math.round(r.w * DPR)), h = Math.max(1, Math.round(r.h * DPR));
+    var st = this.cv.style;
+    st.left = r.x + 'px'; st.top = r.y + 'px'; st.width = r.w + 'px'; st.height = r.h + 'px';
     if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
     if (!this.baseCanvas) this.baseCanvas = document.createElement('canvas');
     if (this.baseCanvas.width !== w || this.baseCanvas.height !== h) { this.baseCanvas.width = w; this.baseCanvas.height = h; }
+    this.view = { x: r.x, y: r.y, w: r.w, h: r.h, z: z, W: W, H: H, s: z * DPR, ox: r.x / z, oy: r.y / z, ow: r.w / z, oh: r.h / z };
     this.rebuild();
+  }
+  onScrolled() {
+    var self = this;
+    if (this.scrollRaf) return;
+    this.scrollRaf = requestAnimationFrame(function () { self.scrollRaf = null; if (!self.pinch && !self.gpinch && self.needsPlace()) self.resize(); });
   }
   rebuild() {
     if (!this.baseCanvas || !this.cv) return;
-    this.paint(this.baseCanvas.getContext('2d'), this.page, this.baseCanvas.width / W, { exclude: this.liveIds });
+    var v = this.view || { s: this.baseCanvas.width / W, ox: 0, oy: 0 };
+    this.paint(this.baseCanvas.getContext('2d'), this.page, v.s, { exclude: this.liveIds, ox: v.ox, oy: v.oy, view: true });
     this.redraw();
   }
   redraw() {
     if (!this.cv || !this.baseCanvas) return;
-    var ctx = this.cv.getContext('2d'), self = this, s = this.cv.width / W;
+    var ctx = this.cv.getContext('2d'), self = this, v = this.view || { s: this.cv.width / W, ox: 0, oy: 0 }, s = v.s;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.cv.width, this.cv.height);
     ctx.drawImage(this.baseCanvas, 0, 0);
-    ctx.setTransform(s, 0, 0, s, 0, 0);
+    ctx.setTransform(s, 0, 0, s, -v.ox * s, -v.oy * s);
     if (this.liveIds) this.page.strokes.forEach(function (st) { if (self.liveIds[st.id]) self.paintStroke(ctx, st); });
     if (this.cur) this.paintStroke(ctx, this.cur);
     if (this.state.rulerOn) this.paintRuler(ctx);
@@ -1078,14 +1113,32 @@ class Component extends DCLogic {
   }
 
   paintPdf(ctx, page) {
-    var api = pdfApi(), n = page.pdfPage, self = this;
-    var tier = ctx.canvas.width > W * 1.3 ? 'hi' : 'lo';
+    var api = pdfApi(), n = page.pdfPage, self = this, sc = this.paintScale || 1;
+    var tier = sc > 1.3 ? 'hi' : 'lo';
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
     if (!api) return;
     var img = api.cached(OPEN.id, n, tier) || (tier === 'hi' ? api.cached(OPEN.id, n, 'lo') : api.cached(OPEN.id, n, 'hi'));
     if (img) ctx.drawImage(img, 0, 0, W, H);
     else { ctx.fillStyle = '#9A9DA8'; ctx.font = '500 13px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Caricamento della pagina…', W / 2, H / 2); ctx.textAlign = 'left'; }
     if (!api.cached(OPEN.id, n, tier)) api.render(OPEN.id, n, tier).then(function () { self.pdfRefresh(); }, function () {});
+    // Ingrandito oltre la risoluzione della copia in cache: ridisegna dal PDF solo la parte visibile.
+    var v = this.view;
+    if (this.paintView && v && api.renderRegion && sc * W > 1650) {
+      var key = [OPEN.id, n, v.s.toFixed(4), Math.round(v.ox * 100), Math.round(v.oy * 100), Math.round(v.ow * 100), Math.round(v.oh * 100)].join(':');
+      var pv = this.pdfView;
+      if (pv && pv.key === key) ctx.drawImage(pv.img, v.ox, v.oy, v.ow, v.oh);
+      else if (this.pdfWant !== key) {
+        this.pdfWant = key;
+        clearTimeout(this.pdfViewT);
+        this.pdfViewT = setTimeout(function () {
+          api.renderRegion(OPEN.id, n, v.s * W / (page.pw || W), v.ox * W / W, v.oy, v.ow, v.oh, (page.pw || W) / W).then(function (c) {
+            if (!c || self.pdfWant !== key) return;
+            self.pdfView = { key: key, img: c };
+            self.rebuild();
+          }, function () {});
+        }, 140);
+      }
+    }
   }
   pdfRefresh() {
     var self = this;
@@ -1199,8 +1252,10 @@ class Component extends DCLogic {
   paintInner(ctx, page, scale, opts) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.setTransform(scale, 0, 0, scale, -(opts.ox || 0) * scale, -(opts.oy || 0) * scale);
+    this.paintScale = scale; this.paintView = !!opts.view;
     this.paintPaper(ctx, page);
+    this.paintView = false;
     if (page.sample) this.paintSample(ctx, page);
     var ex = opts.exclude, all = page.strokes, i, self = this;
     var pass = function (test) { for (i = 0; i < all.length; i++) if (test(all[i]) && !(ex && ex[all[i].id])) self.paintStroke(ctx, all[i]); };
@@ -1449,15 +1504,15 @@ class Component extends DCLogic {
     this.setState({ zoom: z });
   }
   focusAt(cx, cy) {
-    if (!this.cv) return null;
-    var r = this.cv.getBoundingClientRect();
+    if (!this.pageEl) return null;
+    var r = this.pageEl.getBoundingClientRect();
     return { fx: (cx - r.left) / r.width, fy: (cy - r.top) / r.height, cx: cx, cy: cy };
   }
   applyFocus() {
     var f = this.focusPoint;
     this.focusPoint = null;
-    if (!f || !this.cv || !this.scroller) return;
-    var r = this.cv.getBoundingClientRect();
+    if (!f || !this.pageEl || !this.scroller) return;
+    var r = this.pageEl.getBoundingClientRect();
     this.scroller.scrollLeft += r.left + f.fx * r.width - f.cx;
     this.scroller.scrollTop += r.top + f.fy * r.height - f.cy;
   }
@@ -1504,7 +1559,7 @@ class Component extends DCLogic {
 
   // ---------- input ----------
   pos(e) {
-    var r = this.cv.getBoundingClientRect();
+    var r = this.pageEl.getBoundingClientRect();
     var p = e.pointerType === 'pen' && this.setting('pressure') ? (e.pressure || 0.5) : 0.5;
     return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height, p: p };
   }
@@ -1630,6 +1685,7 @@ class Component extends DCLogic {
     this.pinch = null;
     if (this.pageEl) { this.pageEl.style.transform = ''; this.pageEl.style.willChange = ''; }
     if (!p) return;
+    var selfP = this; setTimeout(function () { if (selfP.needsPlace()) selfP.resize(); }, 0);
     if (this.gesture && !this.gesture.moved) return;
     this.setZoom(p.z, { fx: p.fx, fy: p.fy, cx: p.c.x, cy: p.c.y });
     if (!silent && Math.abs(p.z - p.z0) > 0.01) this.showToast('Zoom ' + Math.round(clamp(p.z, ZMIN, ZMAX) * 100) + '%');
