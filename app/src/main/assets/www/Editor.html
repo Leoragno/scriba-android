@@ -665,7 +665,7 @@ function spacingOf(page) { var s = SPACINGS.filter(function (x) { return x[0] ==
 var DARK_PAPERS = { dark: true, chalk: true };
 function isDark(page) { return !!DARK_PAPERS[page.color]; }
 var KEY = 'scriba-preview-v4', SETTINGS_KEY = 'scriba-settings-v1', FAVS_KEY = 'scriba-favs-v1', TOOLS_KEY = 'scriba-tools-v1';
-var TOOL_KEYS = ['tool', 'penColor', 'hlColor', 'tapeColor', 'stickerColor', 'sticker', 'penW', 'pencilW', 'hlW', 'eraserW', 'tapeW', 'penStyle', 'eraserMode', 'stylusOnly', 'barCollapsed'];
+var TOOL_KEYS = ['tool', 'penColor', 'hlColor', 'tapeColor', 'stickerColor', 'sticker', 'penW', 'pencilW', 'hlW', 'eraserW', 'tapeW', 'penStyle', 'eraserMode', 'stylusOnly', 'barCollapsed', 'presets', 'presetSel'];
 var PEN = [['Nero', '#1F2937'], ['Blu', '#2F5FD0'], ['Rosa', '#D6336C'], ['Verde', '#2B8A3E'], ['Viola', '#7048E8'], ['Arancio', '#E8590C']];
 var HL = [['Giallo', '#FFD43B'], ['Verde', '#8CE99A'], ['Rosa', '#FFA8D5'], ['Azzurro', '#74C0FC'], ['Pesca', '#FFC078']];
 var TAPE = [['Azzurro', '#9DB2E8'], ['Pesca', '#FFC078'], ['Menta', '#96E2B0'], ['Rosa', '#FFA8D5'], ['Grigio', '#ADB5BD']];
@@ -1010,7 +1010,7 @@ class Component extends DCLogic {
     var startPage = (function () { try { var v = parseInt(window.localStorage.getItem('scriba-page-' + OPEN.id), 10); return isNaN(v) ? 0 : v; } catch (e) { return 0; } })();
     this.state = {
       page: Math.max(0, Math.min(startPage, this.pages.length - 1)), tool: 'pen', penColor: '#2F5FD0', hlColor: '#FFD43B', tapeColor: '#9DB2E8', stickerColor: '#F2B705', sticker: 'star',
-      penW: 2.4, pencilW: 2.6, hlW: 14, eraserW: 9, tapeW: 20, penStyle: 'fountain', zoom: 1, stylusOnly: false, sidebar: !isNarrow(), tab: 'pages', menu: null,
+      penW: 2.4, pencilW: 2.6, hlW: 14, eraserW: 9, tapeW: 20, penStyle: 'fountain', presets: {}, presetSel: {}, zoom: 1, stylusOnly: false, sidebar: !isNarrow(), tab: 'pages', menu: null,
       eraserMode: 'stroke', query: '', present: false, recording: false, showRecs: false, active: null, rulerOn: false,
       settings: Object.assign({}, DEFAULT_SETTINGS, load(SETTINGS_KEY, {})), favs: load(FAVS_KEY, DEFAULT_FAVS),
       v: 0, toast: '', toastAction: false, barCollapsed: false, writing: false, radial: null, pageInput: false, dragOver: null, tour: -1
@@ -2529,7 +2529,25 @@ class Component extends DCLogic {
     var current = hl ? st.hlColor : tape ? st.tapeColor : st.penColor;
     var sizeCfg = SIZES[tool] || null;
     var currentW = sizeCfg ? st[sizeCfg.key] : 0;
-    var setSize = function (v) { if (!sizeCfg) return; var p = { sizeBubble: true }; p[sizeCfg.key] = v; self.setState(p); clearTimeout(self.bubbleT); self.bubbleT = setTimeout(function () { self.setState({ sizeBubble: false }); }, 1100); if (tool === 'eraser') { self.hover = self.hover || { x: W / 2, y: H / 2 }; self.redraw(); } };
+    // I pallini predefiniti si possono modificare: il cursore cambia la dimensione del pallino selezionato.
+    var presetVals = sizeCfg ? ((st.presets || {})[tool] || sizeCfg.presets.map(function (x) { return x[1]; })) : [];
+    var selIdx = sizeCfg ? (st.presetSel || {})[tool] : undefined;
+    if (sizeCfg && (selIdx === undefined || selIdx >= presetVals.length)) {
+      var cw0 = st[sizeCfg.key], best = 0;
+      presetVals.forEach(function (v, i) { if (Math.abs(v - cw0) < Math.abs(presetVals[best] - cw0)) best = i; });
+      selIdx = Math.abs(presetVals[best] - cw0) < 0.05 ? best : undefined;
+    }
+    var setSize = function (v, idx) {
+      if (!sizeCfg) return;
+      var p = { sizeBubble: true }; p[sizeCfg.key] = v;
+      var sel = Object.assign({}, st.presetSel || {}), pre = Object.assign({}, st.presets || {});
+      if (idx !== undefined) sel[tool] = idx;
+      else {
+        var i = selIdx;
+        if (i === undefined) { i = 0; presetVals.forEach(function (pv, k) { if (Math.abs(pv - v) < Math.abs(presetVals[i] - v)) i = k; }); }
+        var vals = presetVals.slice(); vals[i] = v; pre[tool] = vals; sel[tool] = i;
+      }
+      p.presetSel = sel; p.presets = pre; self.setState(p); clearTimeout(self.bubbleT); self.bubbleT = setTimeout(function () { self.setState({ sizeBubble: false }); }, 1100); if (tool === 'eraser') { self.hover = self.hover || { x: W / 2, y: H / 2 }; self.redraw(); } };
     // Pallino proporzionale alla posizione nell'intervallo dello strumento: ogni cambio si vede.
     var relDot = function (w, lo, hi) { if (!sizeCfg) return 8; var t = clamp((w - sizeCfg.min) / Math.max(0.001, sizeCfg.max - sizeCfg.min), 0, 1); return Math.round(lo + (hi - lo) * Math.pow(t, 0.75)); };
     var dotFor = function (w) { return relDot(w, 5, 26) + 'px'; };
@@ -2844,9 +2862,9 @@ class Component extends DCLogic {
         self.setState({ wheel: null });
       },
       showSize: !!sizeCfg,
-      widths: sizeCfg ? sizeCfg.presets.map(function (w) {
-        var on = Math.abs(w[1] - currentW) < 0.05;
-        return { name: w[0], title: sizeCfg.label + ' ' + w[0] + ' · ' + w[1] + ' pt', dot: dotFor(w[1]), on: on, color: inkColor, border: tool === 'eraser' ? '1.5px solid #5F6270' : '0', bg: on ? '#DCDCE3' : 'transparent', pick: function () { setSize(w[1]); } };
+      widths: sizeCfg ? sizeCfg.presets.map(function (w, i) {
+        var val = presetVals[i], on = selIdx === i;
+        return { name: w[0], title: sizeCfg.label + ' ' + w[0] + ' · ' + (Math.round(val * 10) / 10) + ' pt', dot: dotFor(val), on: on, color: inkColor, border: tool === 'eraser' ? '1.5px solid #5F6270' : '0', bg: on ? '#DCDCE3' : 'transparent', pick: function () { setSize(val, i); } };
       }) : [],
       sizeLabel: sizeCfg ? 'Dimensione ' + sizeCfg.label.toLowerCase() : '',
       sizeMin: sizeCfg ? sizeCfg.min : 0, sizeMax: sizeCfg ? sizeCfg.max : 1, sizeStep: sizeCfg ? sizeCfg.step : 1,
