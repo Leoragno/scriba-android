@@ -386,7 +386,8 @@ textarea:focus{outline:none}
     <div ref="{{setWork}}" style="flex-grow: 1; min-width: 0; position: relative">
       <div ref="{{setScroller}}" style="position: absolute; top: 0; left: 0; bottom: 0; right: {{panelSpace}}; overflow: auto; touch-action: none; overscroll-behavior: contain">
         <div style="min-width: 100%; min-height: 100%; box-sizing: border-box; display: flex; padding: {{stagePad}}">
-          <div ref="{{setPageEl}}" style="cursor: {{cursor}}; margin: auto; position: relative; flex-shrink: 0; box-shadow: 0 2px 3px rgba(20,20,40,0.14), 0 24px 60px rgba(20,20,40,0.16); width: {{pageW}}; height: {{pageH}}; background: {{pageBg}}">
+          <div style="margin: auto; display: flex; flex-direction: column; align-items: center; gap: 18px; flex-shrink: 0">
+          <div ref="{{setPageEl}}" style="cursor: {{cursor}}; margin: 0; position: relative; flex-shrink: 0; box-shadow: 0 2px 3px rgba(20,20,40,0.14), 0 24px 60px rgba(20,20,40,0.16); width: {{pageW}}; height: {{pageH}}; background: {{pageBg}}">
             <canvas ref="{{setCanvas}}" onPointerDown="{{down}}" onPointerMove="{{move}}" onPointerUp="{{up}}" onPointerCancel="{{cancel}}" onPointerLeave="{{leave}}" onContextMenu="{{ctx}}" aria-label="Pagina su cui scrivere" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; touch-action: none"></canvas>
             <div style="position: absolute; inset: 0; pointer-events: none">
               <sc-for list="{{items}}" as="it" hint-placeholder-count="0">
@@ -411,6 +412,29 @@ textarea:focus{outline:none}
               </sc-for>
             </div>
           </div>
+          <sc-if value="{{showPageFoot}}" hint-placeholder-val="{{ true }}">
+            <div class="pagefoot" style="display: flex; gap: 10px; align-items: center; justify-content: center">
+              <sc-if value="{{hasPrevPage}}" hint-placeholder-val="{{ false }}">
+                <button type="button" onClick="{{prevPageTop}}" style="height: 46px; padding: 0 18px; border: 1px solid #DCDCE3; border-radius: 23px; background: #FFFFFF; color: #1F2024; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+                  Precedente
+                </button>
+              </sc-if>
+              <sc-if value="{{hasNextPage}}" hint-placeholder-val="{{ true }}">
+                <button type="button" onClick="{{nextPageTop}}" style="height: 46px; padding: 0 20px; border: 0; border-radius: 23px; background: #4F5BF0; color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px">
+                  Pagina {{nextPageNum}}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"></path></svg>
+                </button>
+              </sc-if>
+              <sc-if value="{{isLastPage}}" hint-placeholder-val="{{ false }}">
+                <button type="button" onClick="{{appendPage}}" style="height: 46px; padding: 0 20px; border: 0; border-radius: 23px; background: #EEF0FF; color: #3F4BD8; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+                  Nuova pagina
+                </button>
+              </sc-if>
+            </div>
+          </sc-if>
+        </div>
         </div>
       </div>
 
@@ -601,7 +625,8 @@ function setDims(page) { var d = dimsOf(page); W = d.w; H = d.h; }
 function spacingOf(page) { var s = SPACINGS.filter(function (x) { return x[0] === (page.spacing || 'm'); })[0]; return s ? s[2] : 1; }
 var DARK_PAPERS = { dark: true, chalk: true };
 function isDark(page) { return !!DARK_PAPERS[page.color]; }
-var KEY = 'scriba-preview-v4', SETTINGS_KEY = 'scriba-settings-v1', FAVS_KEY = 'scriba-favs-v1';
+var KEY = 'scriba-preview-v4', SETTINGS_KEY = 'scriba-settings-v1', FAVS_KEY = 'scriba-favs-v1', TOOLS_KEY = 'scriba-tools-v1';
+var TOOL_KEYS = ['tool', 'penColor', 'hlColor', 'tapeColor', 'stickerColor', 'sticker', 'penW', 'pencilW', 'hlW', 'eraserW', 'tapeW', 'penStyle', 'eraserMode', 'stylusOnly', 'barCollapsed'];
 var PEN = [['Nero', '#1F2937'], ['Blu', '#2F5FD0'], ['Rosa', '#D6336C'], ['Verde', '#2B8A3E'], ['Viola', '#7048E8'], ['Arancio', '#E8590C']];
 var HL = [['Giallo', '#FFD43B'], ['Verde', '#8CE99A'], ['Rosa', '#FFA8D5'], ['Azzurro', '#74C0FC'], ['Pesca', '#FFC078']];
 var TAPE = [['Azzurro', '#9DB2E8'], ['Pesca', '#FFC078'], ['Menta', '#96E2B0'], ['Rosa', '#FFA8D5'], ['Grigio', '#ADB5BD']];
@@ -918,13 +943,16 @@ class Component extends DCLogic {
     this.clip = null;
     this.imgs = {}; this.recs = []; this.rec = null;
     this.cv = null; this.baseCanvas = null; this.scroller = null; this.root = null; this.thumbEls = []; this.thumbFns = [];
+    var startPage = (function () { try { var v = parseInt(window.localStorage.getItem('scriba-page-' + OPEN.id), 10); return isNaN(v) ? 0 : v; } catch (e) { return 0; } })();
     this.state = {
-      page: 0, tool: 'pen', penColor: '#2F5FD0', hlColor: '#FFD43B', tapeColor: '#9DB2E8', stickerColor: '#F2B705', sticker: 'star',
+      page: Math.max(0, Math.min(startPage, this.pages.length - 1)), tool: 'pen', penColor: '#2F5FD0', hlColor: '#FFD43B', tapeColor: '#9DB2E8', stickerColor: '#F2B705', sticker: 'star',
       penW: 2.4, pencilW: 2.6, hlW: 14, eraserW: 9, tapeW: 20, penStyle: 'fountain', zoom: 1, stylusOnly: false, sidebar: !isNarrow(), tab: 'pages', menu: null,
       eraserMode: 'stroke', query: '', present: false, recording: false, showRecs: false, active: null, rulerOn: false,
       settings: Object.assign({}, DEFAULT_SETTINGS, load(SETTINGS_KEY, {})), favs: load(FAVS_KEY, DEFAULT_FAVS),
       v: 0, toast: '', toastAction: false, barCollapsed: false, writing: false, radial: null, pageInput: false, dragOver: null, tour: -1
     };
+    var savedTools = load(TOOLS_KEY, null);
+    if (savedTools) TOOL_KEYS.forEach(function (k) { if (savedTools[k] !== undefined) this.state[k] = savedTools[k]; }, this);
     var self = this;
     this.setCanvas = function (el) { self.cv = el; if (el) self.resize(); };
     this.setRoot = function (el) { self.root = el; };
@@ -987,6 +1015,8 @@ class Component extends DCLogic {
   }
   componentDidUpdate(pp, ps) {
     var st = this.state;
+    if (TOOL_KEYS.some(function (k) { return ps[k] !== st[k]; })) { var t = {}; TOOL_KEYS.forEach(function (k) { t[k] = st[k]; }); store(TOOLS_KEY, t); }
+    if (ps.page !== st.page) { try { window.localStorage.setItem('scriba-page-' + OPEN.id, String(st.page)); } catch (e) {} }
     if ((ps.menu === 'setup') !== (st.menu === 'setup') && this.scroller) { var sc = this.scroller; sc.scrollLeft = Math.max(0, (sc.scrollWidth - sc.clientWidth) / 2); }
     if (this.thumbsDirty) { this.thumbsDirty = false; this.redrawThumbs(); }
     if (ps.zoom !== st.zoom || ps.page !== st.page || ps.sidebar !== st.sidebar || ps.present !== st.present) this.resize();
@@ -2383,6 +2413,10 @@ class Component extends DCLogic {
     ];
     return {
       notebookTitle: NOTEBOOK_TITLE, notebookColor: NOTEBOOK_COLOR, resetLabel: OPEN.demo ? 'Ripristina quaderno di esempio' : 'Ricomincia da un foglio vuoto',
+      showPageFoot: !st.present, hasPrevPage: st.page > 0, hasNextPage: st.page < this.pages.length - 1, isLastPage: st.page === this.pages.length - 1, nextPageNum: st.page + 2,
+      prevPageTop: function () { self.goTo(self.state.page - 1); },
+      nextPageTop: function () { self.goTo(self.state.page + 1); },
+      appendPage: function () { var c = self.page; self.insertPage(self.pages.length, { paper: c.paper === 'pdf' ? 'lined' : c.paper, color: c.color, w: c.w, h: c.h, spacing: c.spacing, margin: c.margin, header: c.header, strokes: [], items: [] }); self.showToast('Pagina ' + self.pages.length + ' aggiunta'); },
       appBg: st.present ? '#0B0C0F' : '#F4F4F7',
       presenting: st.present, notPresenting: !st.present,
       startPresent: function () { self.setState({ present: true, sidebar: false, tool: 'laser', menu: null }); self.showToast('Presentazione: laser e penna. Esci dalla barra in alto'); },
@@ -2677,7 +2711,7 @@ class Component extends DCLogic {
       toggleBar: function () { self.setState({ barCollapsed: !self.state.barCollapsed }); },
       setupOpen: st.menu === 'setup',
       panelSpace: st.menu === 'setup' && window.innerWidth >= 760 ? '342px' : '0px',
-      stagePad: isNarrow() ? '14px 14px 70px' : window.innerWidth < 1100 ? '20px 28px 70px' : '36px 72px 70px',
+      stagePad: isNarrow() ? '14px 14px 96px' : window.innerWidth < 1100 ? '20px 28px 96px' : '36px 72px 96px',
       setupBtnBg: st.menu === 'setup' ? '#EEF0FF' : 'transparent', setupBtnFg: st.menu === 'setup' ? '#3F4BD8' : '#1F2024',
       toggleSetup: function () { self.setState({ menu: self.state.menu === 'setup' ? null : 'setup' }); },
       openSetup: function () { self.setState({ menu: 'setup' }); },

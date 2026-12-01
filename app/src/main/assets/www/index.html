@@ -105,9 +105,15 @@ input::placeholder{color:#6B6E78}
       <span style="flex-grow: 1">Cestino</span>
       <span style="font-size: 12px; color: #6B6E78">{{trashCount}}</span>
     </button>
-    <div style="margin: 8px 6px 0; padding: 12px 14px; border-radius: 12px; background: #FFFFFF; font-size: 12px; line-height: 1.5; color: #5F6270">
-      <div style="font-weight: 600; color: #1F2024; margin-bottom: 2px">Archiviato sul dispositivo</div>
-      Le modifiche alla libreria restano salvate in questa anteprima.
+    <div style="margin: 8px 6px 0; padding: 12px 14px; border-radius: 12px; background: #FFFFFF; font-size: 12px; line-height: 1.5; color: #5F6270; display: flex; flex-direction: column; gap: 8px">
+      <div><div style="font-weight: 600; color: #1F2024; margin-bottom: 2px">I tuoi dati</div>Quaderni e PDF restano sul tablet. Salva un backup prima di aggiornare l’app.</div>
+      <div style="display: flex; gap: 6px">
+        <button type="button" onClick="{{backup}}" style="flex: 1; height: 36px; border: 0; border-radius: 18px; background: #EEF0FF; color: #3F4BD8; font-size: 13px; font-weight: 600">Salva backup</button>
+        <label style="flex: 1; height: 36px; border-radius: 18px; background: #F2F2F6; color: #1F2024; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; position: relative">
+          Ripristina
+          <input type="file" accept=".json,application/json" aria-label="Ripristina un backup" onChange="{{restore}}" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden">
+        </label>
+      </div>
     </div>
   </aside>
 
@@ -123,7 +129,7 @@ input::placeholder{color:#6B6E78}
       <label style="height: 44px; padding: 0 16px; border: 1px solid #DCDCE3; border-radius: 22px; background: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: #1F2024; position: relative; box-sizing: border-box">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D93A30" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path><path d="M14 2v6h6"></path><path d="M12 18v-6M9 15l3 3 3-3"></path></svg>
         Importa PDF
-        <input type="file" accept="application/pdf" aria-label="Importa PDF" onChange="{{onImport}}" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden">
+        <input type="file" accept="application/pdf" multiple aria-label="Importa PDF" onChange="{{onImport}}" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden">
       </label>
       <button type="button" onClick="{{openCreate}}" style="height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: #4F5BF0; color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
@@ -440,6 +446,7 @@ class Component extends DCLogic {
   componentDidMount() {
     window.addEventListener('storage', this.onStorage); window.addEventListener('focus', this.onStorage);
     var self = this, q = window.location.search || '';
+    this.cleanT = setTimeout(function () { self.cleanup(); }, 8000);
     var m = /[?&]import=([^&]+)/.exec(q), nm = /[?&]name=([^&]*)/.exec(q);
     if (m && window.ScribaPDF) {
       try { window.history.replaceState(null, '', window.location.pathname); } catch (e) {}
@@ -449,17 +456,65 @@ class Component extends DCLogic {
         .catch(function () { self.showToast('Non riesco ad aprire il PDF condiviso'); });
     }
   }
+  backup() {
+    var self = this, data = { app: 'scriba', v: 1, created: Date.now(), storage: {}, pdfs: {} };
+    try { for (var i = 0; i < window.localStorage.length; i++) { var k = window.localStorage.key(i); if (k.indexOf('scriba-') === 0) data.storage[k] = window.localStorage.getItem(k); } } catch (e) {}
+    var ids = this.state.docs.filter(function (d) { return d.pdf; }).map(function (d) { return d.id; });
+    var api = window.ScribaPDF;
+    self.showToast('Preparo il backup…');
+    var step = !api ? Promise.resolve() : ids.reduce(function (pr, id) {
+      return pr.then(function () { return api.getBase64(id); }).then(function (b64) { if (b64) data.pdfs[id] = b64; });
+    }, Promise.resolve());
+    step.then(function () {
+      var d = new Date(), name = 'scriba-backup-' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.json';
+      var url = 'data:application/json;base64,' + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+      var a = document.createElement('a'); a.href = url; a.download = name; a.click();
+      self.showToast('Backup salvato in Download/Scriba');
+    }).catch(function () { self.showToast('Backup non riuscito'); });
+  }
+  restore(file) {
+    var self = this;
+    file.text().then(function (txt) {
+      var data = JSON.parse(txt);
+      if (!data || data.app !== 'scriba') throw new Error('x');
+      var lib = data.storage[KEY] ? JSON.parse(data.storage[KEY]) : { docs: [], folders: [] };
+      var have = {}; self.state.docs.forEach(function (d) { have[d.id] = true; });
+      var haveF = {}; self.state.folders.forEach(function (f) { haveF[f.id] = true; });
+      var added = (lib.docs || []).filter(function (d) { return !have[d.id]; });
+      var folders = self.state.folders.concat((lib.folders || []).filter(function (f) { return !haveF[f.id]; }));
+      Object.keys(data.storage).forEach(function (k) {
+        if (k === KEY) return;
+        var mine = added.some(function (d) { return k.indexOf(d.id) > 0; });
+        if (mine || window.localStorage.getItem(k) === null) { try { window.localStorage.setItem(k, data.storage[k]); } catch (e) {} }
+      });
+      var api = window.ScribaPDF;
+      var pdfs = Object.keys(data.pdfs || {}).filter(function (id) { return !have[id]; });
+      var step = !api ? Promise.resolve() : pdfs.reduce(function (pr, id) { return pr.then(function () { return api.putBase64(id, data.pdfs[id]); }); }, Promise.resolve());
+      return step.then(function () {
+        self.update({ docs: added.concat(self.state.docs), folders: folders, section: 'all' }, added.length ? 'Ripristinati ' + added.length + (added.length === 1 ? ' documento' : ' documenti') : 'Nel backup non ci sono documenti nuovi', false);
+      });
+    }).catch(function () { self.showToast('Questo file non è un backup di Scriba'); });
+  }
+  cleanup() {
+    var live = {}; this.state.docs.forEach(function (d) { live[d.id] = true; });
+    try {
+      var drop = [];
+      for (var i = 0; i < window.localStorage.length; i++) { var k = window.localStorage.key(i), m = /^scriba-(nb|page)-(.+)$/.exec(k); if (m && !live[m[2]]) drop.push(k); }
+      drop.forEach(function (k) { window.localStorage.removeItem(k); });
+    } catch (e) {}
+    if (window.ScribaPDF && window.ScribaPDF.keys) window.ScribaPDF.keys().then(function (ids) { ids.forEach(function (id) { if (!live[id]) window.ScribaPDF.remove(id); }); });
+  }
   importPdf(blob, name, open) {
     var self = this, title = (name || 'Documento').replace(/\.pdf$/i, '') || 'Documento';
     var id = uid('d');
     self.showToast('Importo «' + title + '»…');
-    blob.arrayBuffer().then(function (buf) { return window.ScribaPDF.importFile(id, buf); }).then(function (info) {
+    return blob.arrayBuffer().then(function (buf) { return window.ScribaPDF.importFile(id, buf); }).then(function (info) {
       var doc = { id: id, title: title, pdf: true, cover: info.cover, color: '#FFFFFF', folder: self.state.folder || 'f1', pages: info.pages, fav: false, trashed: false, updated: Date.now() };
       self.update({ docs: [doc].concat(self.state.docs), section: 'all' }, open ? '' : 'PDF «' + title + '» importato · ' + info.pages + (info.pages === 1 ? ' pagina' : ' pagine'), !open);
       if (open) { storeOpen(doc); setTimeout(function () { window.location.href = 'Editor.html'; }, 150); }
     }).catch(function () { self.showToast('Questo file non sembra un PDF valido'); });
   }
-  componentWillUnmount() { clearTimeout(this.toastT); window.removeEventListener('storage', this.onStorage); window.removeEventListener('focus', this.onStorage); }
+  componentWillUnmount() { clearTimeout(this.toastT); clearTimeout(this.cleanT); window.removeEventListener('storage', this.onStorage); window.removeEventListener('focus', this.onStorage); }
 
   persist(docs, folders) {
     try { window.localStorage.setItem(KEY, JSON.stringify({ docs: docs, folders: folders })); } catch (e) {}
@@ -515,6 +570,8 @@ class Component extends DCLogic {
     var sections = [['all', 'Tutti i documenti', live.length], ['fav', 'Preferiti', live.filter(function (d) { return d.fav; }).length], ['pdf', 'PDF importati', live.filter(function (d) { return d.pdf; }).length]];
     var dlg = st.dialog;
     return {
+      backup: function () { self.backup(); },
+      restore: function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) self.restore(f); },
       navOpen: st.nav, navCls: st.nav ? 'open' : '',
       toggleNav: function () { self.setState({ nav: !st.nav }); },
       closeNav: function () { self.setState({ nav: false }); },
@@ -588,7 +645,11 @@ class Component extends DCLogic {
       onImport: function (e) {
         var file = e.target.files && e.target.files[0];
         if (!file) return;
-        if (window.ScribaPDF) { e.target.value = ''; self.importPdf(file, file.name, false); return; }
+        if (window.ScribaPDF) {
+          var files = Array.prototype.slice.call(e.target.files); e.target.value = '';
+          files.reduce(function (pr, f) { return pr.then(function () { return self.importPdf(f, f.name, false); }); }, Promise.resolve());
+          return;
+        }
         var title = file.name.replace(/\.pdf$/i, '');
         var doc = { id: uid('d'), title: title, pdf: true, color: '#FFFFFF', folder: self.state.folder || 'f1', pages: Math.max(1, Math.round(file.size / 60000)), fav: false, trashed: false, updated: Date.now() };
         e.target.value = '';
