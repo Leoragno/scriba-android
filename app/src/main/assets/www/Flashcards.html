@@ -261,5 +261,10 @@ class Component extends DCLogic {
   }
 }
 </script>
-<script>ScribaDC.mount(document.getElementById('app'), document.getElementById('tpl').innerHTML, document.getElementById('logic').textContent);</script>
+<script>(function(){
+  function go(){ ScribaDC.mount(document.getElementById('app'), document.getElementById('tpl').innerHTML, document.getElementById('logic').textContent); }
+  var keys = ['scriba-preview-v4'];
+  try { var o = JSON.parse(localStorage.getItem('scriba-open-v1')); if (o && o.id) keys.push('scriba-nb-' + o.id); } catch (e) {}
+  if (window.ScribaKV && false) window.ScribaKV.preload(keys).then(go, go); else go();
+})();</script>
 </body></html>

@@ -91,7 +91,7 @@ textarea:focus{outline:none}
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"></rect><path d="M9 4v16"></path></svg>
     </button>
         <div style="padding-left: 6px; flex-grow: 1; min-width: 0">
-      <div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 14px; border-radius: 2px 3px 3px 2px; background: {{notebookColor}}; box-shadow: inset 2px 0 0 rgba(0,0,0,0.25)"></span><span style="font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; letter-spacing: -0.5px; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px">{{notebookTitle}}</span></div>
+      <div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 14px; border-radius: 2px 3px 3px 2px; background: {{notebookColor}}; box-shadow: inset 2px 0 0 rgba(0,0,0,0.25)"></span><sc-if value="{{notRenaming}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{startRename}}" title="Tocca per rinominare" aria-label="Rinomina {{notebookTitle}}" style="border: 0; background: transparent; padding: 0; color: inherit; text-align: left; font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; letter-spacing: -0.5px; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px">{{notebookTitle}}</button></sc-if><sc-if value="{{renaming}}" hint-placeholder-val="{{ false }}"><input type="text" aria-label="Nome del quaderno" value="{{renameValue}}" onChange="{{onRename}}" onKeyDown="{{renameKey}}" onBlur="{{commitRename}}" autoFocus="true" style="height: 30px; width: 200px; border: 1.5px solid #4F5BF0; border-radius: 8px; padding: 0 8px; font-size: 15px; font-weight: 700; font-family: inherit; outline: none"></sc-if></div>
       <div style="font-size: 12px; color: #6B6E78; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{status}}</div>
     </div>
       </div>
@@ -715,6 +715,11 @@ var DEFAULT_SETTINGS = { smooth: 0.65, pressure: true, holdShape: true, scribble
 var CARDS_KEY = 'scriba-cards-v1', LAST_KEY = 'scriba-last-v1', TOUR_KEY = 'scriba-tour-v1';
 var OPEN = (function () { try { return JSON.parse(window.localStorage.getItem('scriba-open-v1')) || null; } catch (e) { return null; } })() || { id: 'd1', title: 'Analisi Matematica II', color: '#1E3A8A', demo: true };
 var NOTEBOOK_TITLE = OPEN.title || 'Senza titolo';
+function renameNotebook(t) {
+  NOTEBOOK_TITLE = t; OPEN.title = t;
+  try { window.localStorage.setItem('scriba-open-v1', JSON.stringify(OPEN)); } catch (e) {}
+  try { var raw = window.localStorage.getItem('scriba-lib-v1'); if (raw) { var lib = JSON.parse(raw); (lib.docs || []).forEach(function (d) { if (d.id === OPEN.id) { d.title = t; d.updated = Date.now(); } }); window.localStorage.setItem('scriba-lib-v1', JSON.stringify(lib)); } } catch (e) {}
+}
 var NOTEBOOK_COLOR = OPEN.color || '#4F5BF0';
 if (!OPEN.demo) KEY = 'scriba-nb-' + OPEN.id;
 function startPages() { if (OPEN.pdf) PDF_FRESH = true; return OPEN.demo ? demoPages() : [{ paper: OPEN.pdf ? 'blank' : (OPEN.paper || 'lined'), color: 'white', strokes: [], items: [] }]; }
@@ -930,11 +935,18 @@ function normalize(pages) {
   pages.forEach(fixDemo);
   return pages.map(function (p) { return { paper: p.paper || 'lined', color: p.color || 'white', w: p.w || 414, h: p.h || 585, spacing: p.spacing || 'm', margin: p.margin !== false, header: !!p.header, sample: !!p.sample, mark: !!p.mark, strokes: p.strokes || [], items: p.items || [], pdfPage: p.pdfPage, pw: p.pw, ph: p.ph }; });
 }
+function kv(key) { return typeof window !== 'undefined' && window.ScribaKV && window.ScribaKV.owns(key) ? window.ScribaKV : null; }
 function load(key, fallback) {
+  var k = kv(key);
+  if (k) { var v = k.get(key); if (v !== undefined) return v; }
   try { var raw = window.localStorage.getItem(key); if (raw) return JSON.parse(raw); } catch (e) {}
   return fallback;
 }
-function store(key, val) { try { window.localStorage.setItem(key, JSON.stringify(val)); return true; } catch (e) { return false; } }
+function store(key, val) {
+  var k = kv(key);
+  if (k) return k.set(key, val);
+  try { window.localStorage.setItem(key, JSON.stringify(val)); return true; } catch (e) { return false; }
+}
 
 class Component extends DCLogic {
   constructor(props) {
@@ -1001,8 +1013,17 @@ class Component extends DCLogic {
     this.storeLast();
     this.onResize = function () {
       clearTimeout(self.resizeT);
-      self.resizeT = setTimeout(function () { var nr = isNarrow(); if (nr !== self.wasNarrow) { self.wasNarrow = nr; self.setState({ sidebar: !nr }); } self.forceUpdate(); setTimeout(function () { self.setZoom(self.fitZoom()); }, 30); }, 120);
+      self.resizeT = setTimeout(function () {
+        var nr = isNarrow(); if (nr !== self.wasNarrow) { self.wasNarrow = nr; self.setState({ sidebar: !nr }); }
+        self.forceUpdate();
+        // Solo se cambia la larghezza (rotazione): la tastiera che si apre non deve cambiare lo zoom.
+        var wNow = window.innerWidth;
+        if (Math.abs(wNow - self.lastW) > 40) { self.lastW = wNow; setTimeout(function () { self.setZoom(self.fitZoom()); }, 30); }
+        else setTimeout(function () { if (self.needsPlace()) self.resize(); }, 30);
+      }, 120);
     };
+    this.lastW = window.innerWidth;
+    if (window.ScribaKV) window.ScribaKV.onError = function () { self.showToast('Memoria del tablet piena: fai un backup e libera spazio'); };
     this.wasNarrow = isNarrow();
     if (PDF_FRESH && pdfApi()) {
       pdfApi().info(OPEN.id).then(function (info) {
@@ -2317,7 +2338,9 @@ class Component extends DCLogic {
   commit() { this.save(); this.rebuild(); this.drawThumb(this.state.page); this.bump(); }
   save() {
     var d = new Date(), hh = ('0' + d.getHours()).slice(-2), mm = ('0' + d.getMinutes()).slice(-2);
-    this.savedText = store(KEY, this.pages) ? 'Salvato alle ' + hh + ':' + mm : 'Modifiche non salvate in questa anteprima';
+    var ok = store(KEY, this.pages);
+    this.savedText = ok ? 'Salvato alle ' + hh + ':' + mm : 'Memoria piena: modifiche non salvate';
+    if (!ok && !this.warnedFull) { this.warnedFull = true; this.showToast('Memoria del tablet piena: fai un backup e libera spazio'); }
     this.storeLast();
   }
   setSetting(k, v) {
@@ -2477,6 +2500,11 @@ class Component extends DCLogic {
     ];
     return {
       notebookTitle: NOTEBOOK_TITLE, notebookColor: NOTEBOOK_COLOR, resetLabel: OPEN.demo ? 'Ripristina quaderno di esempio' : 'Ricomincia da un foglio vuoto',
+      renaming: st.renaming != null, notRenaming: st.renaming == null, renameValue: st.renaming || '',
+      startRename: function () { self.setState({ renaming: NOTEBOOK_TITLE }); },
+      onRename: function (e) { self.setState({ renaming: e.target.value }); },
+      renameKey: function (e) { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') self.setState({ renaming: null }); },
+      commitRename: function () { var t = (self.state.renaming || '').trim(); if (t && t !== NOTEBOOK_TITLE) { renameNotebook(t); self.storeLast(); self.showToast('Rinominato in «' + t + '»'); } self.setState({ renaming: null }); },
       showPageFoot: !st.present, hasPrevPage: st.page > 0, hasNextPage: st.page < this.pages.length - 1, isLastPage: st.page === this.pages.length - 1, nextPageNum: st.page + 2,
       prevPageTop: function () { self.goTo(self.state.page - 1); },
       nextPageTop: function () { self.goTo(self.state.page + 1); },
@@ -2825,5 +2853,10 @@ class Component extends DCLogic {
   }
 }
 </script>
-<script>ScribaDC.mount(document.getElementById('app'), document.getElementById('tpl').innerHTML, document.getElementById('logic').textContent);</script>
+<script>(function(){
+  function go(){ ScribaDC.mount(document.getElementById('app'), document.getElementById('tpl').innerHTML, document.getElementById('logic').textContent); }
+  var keys = ['scriba-preview-v4'];
+  try { var o = JSON.parse(localStorage.getItem('scriba-open-v1')); if (o && o.id) keys.push('scriba-nb-' + o.id); } catch (e) {}
+  if (window.ScribaKV && true) window.ScribaKV.preload(keys).then(go, go); else go();
+})();</script>
 </body></html>

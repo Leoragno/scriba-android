@@ -49,6 +49,8 @@ body{-webkit-user-select:none;user-select:none}input,textarea,[contenteditable]{
   .lib-dlg { width: auto !important; max-width: calc(100vw - 24px); max-height: calc(100vh - 32px); overflow-y: auto; margin: 0 12px; }
   .lib-papers { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
   main { padding: 18px 18px !important; }
+  .lib-row { grid-template-columns: 48px minmax(0, 1fr) 54px 84px 72px !important; }
+  .lib-row > :nth-child(3) { display: none !important; }
 }
 </style>
 
@@ -248,11 +250,11 @@ input::placeholder{color:#6B6E78}
 
     <sc-if value="{{isList}}" hint-placeholder-val="{{ false }}">
       <div style="background: #FFFFFF; border-radius: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06)">
-        <div style="display: grid; grid-template-columns: 56px minmax(0, 3fr) minmax(0, 1.4fr) 90px 110px 88px; align-items: center; height: 40px; padding: 0 12px; font-size: 12px; font-weight: 600; color: #6B6E78; border-bottom: 1px solid #ECECF1">
+        <div class="lib-row" style="display: grid; grid-template-columns: 56px minmax(0, 3fr) minmax(0, 1.4fr) 90px 110px 88px; align-items: center; height: 40px; padding: 0 12px; font-size: 12px; font-weight: 600; color: #6B6E78; border-bottom: 1px solid #ECECF1">
           <span></span><span>Titolo</span><span>Cartella</span><span>Pagine</span><span>Modificato</span><span></span>
         </div>
         <sc-for list="{{items}}" as="n" hint-placeholder-count="9">
-          <div class="row" style="display: grid; grid-template-columns: 56px minmax(0, 3fr) minmax(0, 1.4fr) 90px 110px 88px; align-items: center; min-height: 56px; padding: 0 12px; font-size: 14px; border-bottom: 1px solid #F2F2F6; position: relative">
+          <div class="row lib-row" style="display: grid; grid-template-columns: 56px minmax(0, 3fr) minmax(0, 1.4fr) 90px 110px 88px; align-items: center; min-height: 56px; padding: 0 12px; font-size: 14px; border-bottom: 1px solid #F2F2F6; position: relative">
             <span style="width: 28px; height: 38px; border-radius: 3px 6px 6px 3px; background: {{n.listColor}}; box-shadow: 0 1px 3px rgba(0,0,0,0.2)"></span>
             <a href="{{n.href}}" onClick="{{n.open}}" style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{n.title}}</a>
             <span style="color: #5F6270">{{n.folder}}</span>
@@ -376,15 +378,12 @@ input::placeholder{color:#6B6E78}
 <script id="logic" type="text/plain">
 var KEY = 'scriba-lib-v1';
 var DOCS = [
-  { id: 'd1', title: 'Analisi Matematica II', color: '#1E3A8A', folder: 'f1', pages: 24, t: 9, fav: true },
-  { id: 'd2', title: 'Diario di bordo', color: '#2B8A3E', folder: 'f3', pages: 61, t: 8 },
-  { id: 'd3', title: 'Dispensa Diritto Privato', pdf: true, folder: 'f1', pages: 118, t: 7, fav: true },
-  { id: 'd4', title: 'Riunioni Q4', color: '#343A40', folder: 'f2', pages: 9, t: 6 },
-  { id: 'd5', title: 'Idee per l’app', color: '#E67700', folder: 'f2', pages: 5, t: 5, fav: true },
-  { id: 'd6', title: 'Contratto affitto', pdf: true, folder: 'f3', pages: 6, t: 4 },
-  { id: 'd7', title: 'Ricette di casa', color: '#C92A2A', folder: 'f3', pages: 14, t: 3 },
-  { id: 'd8', title: 'Spagnolo B1', color: '#0B7285', folder: 'f1', pages: 32, t: 2 },
-  { id: 'd9', title: 'Slide Fisica 1', pdf: true, folder: 'f1', pages: 42, t: 1 }
+  { id: 'd1', title: 'Analisi Matematica II', color: '#1E3A8A', folder: 'f1', pages: 3, t: 9, fav: true },
+  { id: 'd2', title: 'Diario di bordo', color: '#2B8A3E', folder: 'f3', pages: 1, t: 8 },
+  { id: 'd4', title: 'Riunioni Q4', color: '#343A40', folder: 'f2', pages: 1, t: 6 },
+  { id: 'd5', title: 'Idee per l’app', color: '#E67700', folder: 'f2', pages: 1, t: 5, fav: true },
+  { id: 'd7', title: 'Ricette di casa', color: '#C92A2A', folder: 'f3', pages: 1, t: 3 },
+  { id: 'd8', title: 'Spagnolo B1', color: '#0B7285', folder: 'f1', pages: 1, t: 2 },
 ];
 var FOLDERS = [{ id: 'f1', name: 'Università', color: '#1E3A8A' }, { id: 'f2', name: 'Lavoro', color: '#E67700' }, { id: 'f3', name: 'Personale', color: '#2B8A3E' }];
 var COVERS = [['Blu', '#1E3A8A'], ['Rosso', '#C92A2A'], ['Verde', '#2B8A3E'], ['Viola', '#862E9C'], ['Petrolio', '#0B7285'], ['Arancio', '#E67700'], ['Grafite', '#343A40'], ['Lampone', '#D6336C']];
@@ -447,6 +446,7 @@ class Component extends DCLogic {
     window.addEventListener('storage', this.onStorage); window.addEventListener('focus', this.onStorage);
     var self = this, q = window.location.search || '';
     this.cleanT = setTimeout(function () { self.cleanup(); }, 8000);
+    try { if (!window.localStorage.getItem(KEY)) this.persist(this.state.docs, this.state.folders); } catch (e) {}
     var m = /[?&]import=([^&]+)/.exec(q), nm = /[?&]name=([^&]*)/.exec(q);
     if (m && window.ScribaPDF) {
       try { window.history.replaceState(null, '', window.location.pathname); } catch (e) {}
@@ -462,9 +462,10 @@ class Component extends DCLogic {
     var ids = this.state.docs.filter(function (d) { return d.pdf; }).map(function (d) { return d.id; });
     var api = window.ScribaPDF;
     self.showToast('Preparo il backup…');
-    var step = !api ? Promise.resolve() : ids.reduce(function (pr, id) {
+    var step = (window.ScribaKV ? window.ScribaKV.all().then(function (all) { Object.keys(all).forEach(function (k) { data.storage[k] = all[k]; }); }) : Promise.resolve());
+    step = !api ? step : ids.reduce(function (pr, id) {
       return pr.then(function () { return api.getBase64(id); }).then(function (b64) { if (b64) data.pdfs[id] = b64; });
-    }, Promise.resolve());
+    }, step);
     step.then(function () {
       var d = new Date(), name = 'scriba-backup-' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.json';
       var url = 'data:application/json;base64,' + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
@@ -485,6 +486,7 @@ class Component extends DCLogic {
       Object.keys(data.storage).forEach(function (k) {
         if (k === KEY) return;
         var mine = added.some(function (d) { return k.indexOf(d.id) > 0; });
+        if (window.ScribaKV && window.ScribaKV.owns(k)) { if (mine) window.ScribaKV.putRaw(k, data.storage[k]); return; }
         if (mine || window.localStorage.getItem(k) === null) { try { window.localStorage.setItem(k, data.storage[k]); } catch (e) {} }
       });
       var api = window.ScribaPDF;
@@ -502,6 +504,7 @@ class Component extends DCLogic {
       for (var i = 0; i < window.localStorage.length; i++) { var k = window.localStorage.key(i), m = /^scriba-(nb|page)-(.+)$/.exec(k); if (m && !live[m[2]]) drop.push(k); }
       drop.forEach(function (k) { window.localStorage.removeItem(k); });
     } catch (e) {}
+    if (window.ScribaKV) window.ScribaKV.keys().then(function (ks) { ks.forEach(function (k) { var m = /^scriba-nb-(.+)$/.exec(k); if (m && !live[m[1]]) window.ScribaKV.remove(k); }); });
     if (window.ScribaPDF && window.ScribaPDF.keys) window.ScribaPDF.keys().then(function (ids) { ids.forEach(function (id) { if (!live[id]) window.ScribaPDF.remove(id); }); });
   }
   importPdf(blob, name, open) {
@@ -706,5 +709,10 @@ class Component extends DCLogic {
   }
 }
 </script>
-<script>ScribaDC.mount(document.getElementById('app'), document.getElementById('tpl').innerHTML, document.getElementById('logic').textContent);</script>
+<script>(function(){
+  function go(){ ScribaDC.mount(document.getElementById('app'), document.getElementById('tpl').innerHTML, document.getElementById('logic').textContent); }
+  var keys = ['scriba-preview-v4'];
+  try { var o = JSON.parse(localStorage.getItem('scriba-open-v1')); if (o && o.id) keys.push('scriba-nb-' + o.id); } catch (e) {}
+  if (window.ScribaKV && false) window.ScribaKV.preload(keys).then(go, go); else go();
+})();</script>
 </body></html>
