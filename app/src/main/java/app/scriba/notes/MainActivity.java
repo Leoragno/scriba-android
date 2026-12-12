@@ -126,19 +126,44 @@ public class MainActivity extends Activity {
                         types.add(t);
                         if (t.startsWith("image/")) images = true;
                     }
+                    boolean onlyImages = images && types.size() == 1;
+                    boolean multi = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
+                    cameraUri = null;
+                    // "Scatta una foto": fotocamera diretta
+                    if (onlyImages && params.isCaptureEnabled() && Build.VERSION.SDK_INT >= 29) {
+                        cameraUri = newCameraUri();
+                        if (cameraUri != null) {
+                            Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                            cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                            cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivityForResult(cam, REQ_FILE);
+                            return true;
+                        }
+                    }
+                    // "Foto dalla galleria": selettore delle foto con scelta multipla
+                    if (onlyImages) {
+                        Intent gal;
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            gal = new Intent(MediaStore.ACTION_PICK_IMAGES);
+                            if (multi) gal.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit());
+                        } else {
+                            gal = new Intent(Intent.ACTION_GET_CONTENT);
+                            gal.addCategory(Intent.CATEGORY_OPENABLE);
+                            gal.setType("image/*");
+                            gal.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multi);
+                            gal = Intent.createChooser(gal, multi ? "Scegli le foto (anche più di una)" : "Scegli una foto");
+                        }
+                        startActivityForResult(gal, REQ_FILE);
+                        return true;
+                    }
                     Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
                     pick.addCategory(Intent.CATEGORY_OPENABLE);
                     pick.setType(types.size() == 1 ? types.get(0) : "*/*");
                     if (types.size() > 1) pick.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
                     pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
                     Intent chooser = Intent.createChooser(pick, images ? "Scegli o scatta una foto" : "Scegli un file");
-                    cameraUri = null;
                     if (images && Build.VERSION.SDK_INT >= 29) {
-                        ContentValues v = new ContentValues();
-                        v.put(MediaStore.MediaColumns.DISPLAY_NAME, "Scriba_" + System.currentTimeMillis() + ".jpg");
-                        v.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
-                        v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Scriba");
-                        cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                        cameraUri = newCameraUri();
                         if (cameraUri != null) {
                             Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
                             cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
@@ -176,6 +201,18 @@ public class MainActivity extends Activity {
         if (!openIncoming(getIntent())) {
             if (savedInstanceState != null) web.restoreState(savedInstanceState);
             else web.loadUrl(HOME);
+        }
+    }
+
+    private Uri newCameraUri() {
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, "Scriba_" + System.currentTimeMillis() + ".jpg");
+            v.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Scriba");
+            return getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+        } catch (Exception e) {
+            return null;
         }
     }
 

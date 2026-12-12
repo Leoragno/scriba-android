@@ -32,6 +32,7 @@ body{-webkit-user-select:none;user-select:none}input,textarea,[contenteditable]{
 <helmet>
 <style>
 .lib-burger { display: none; }
+.imp-item:active { background: #F2F2F6; }
 .lib-scrim { display: none; }
 @media (max-width: 1199px) {
   .lib-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important; gap: 24px 20px !important; }
@@ -128,11 +129,32 @@ input::placeholder{color:#6B6E78}
         <h1 style="font-family: 'Bricolage Grotesque', 'Instrument Sans', sans-serif; letter-spacing: -0.5px; margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.4px">{{heading}}</h1>
         <div style="font-size: 13px; color: #6B6E78; margin-top: 2px">{{subheading}}</div>
       </div>
-      <label style="height: 44px; padding: 0 16px; border: 1px solid #DCDCE3; border-radius: 22px; background: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: #1F2024; position: relative; box-sizing: border-box">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D93A30" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path><path d="M14 2v6h6"></path><path d="M12 18v-6M9 15l3 3 3-3"></path></svg>
-        Importa PDF o foto
-        <input type="file" accept="application/pdf,image/*" multiple aria-label="Importa PDF o foto" onChange="{{onImport}}" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden">
-      </label>
+      <div style="position: relative">
+        <button type="button" onClick="{{toggleImport}}" aria-expanded="{{importOpen}}" style="height: 44px; padding: 0 16px; border: 1px solid #DCDCE3; border-radius: 22px; background: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; color: #1F2024; box-sizing: border-box">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B8A3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"></path><path d="M5 21h14"></path></svg>
+          Importa
+        </button>
+        <sc-if value="{{importOpen}}" hint-placeholder-val="{{ false }}">
+          <div onClick="{{closeImport}}" style="position: fixed; inset: 0; z-index: 20"></div>
+          <div role="menu" style="position: absolute; right: 0; top: 52px; z-index: 21; width: 290px; background: #FFFFFF; border: 1px solid #ECECF1; border-radius: 18px; box-shadow: 0 18px 44px rgba(20,20,40,0.18); padding: 8px; display: flex; flex-direction: column; gap: 2px">
+            <label role="menuitem" class="imp-item" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; position: relative">
+              <span style="width: 40px; height: 40px; border-radius: 12px; background: #EBFBEE; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B8A3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"></rect><circle cx="9" cy="9" r="2"></circle><path d="M21 15l-5-5L5 21"></path></svg></span>
+              <span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700; color: #1F2024">Foto dalla galleria</span><span style="font-size: 12px; color: #6B6E78">Selezionane quante vuoi: un solo progetto</span></span>
+              <input type="file" accept="image/*" multiple aria-label="Foto dalla galleria" onChange="{{onImport}}" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden">
+            </label>
+            <label role="menuitem" class="imp-item" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; position: relative">
+              <span style="width: 40px; height: 40px; border-radius: 12px; background: #E7F5FF; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1864AB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg></span>
+              <span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700; color: #1F2024">Scatta una foto</span><span style="font-size: 12px; color: #6B6E78">Appunti, lavagna, documenti</span></span>
+              <input type="file" accept="image/*" capture="environment" aria-label="Scatta una foto" onChange="{{onImport}}" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden">
+            </label>
+            <label role="menuitem" class="imp-item" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; position: relative">
+              <span style="width: 40px; height: 40px; border-radius: 12px; background: #FFF5F5; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#D93A30" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path><path d="M14 2v6h6"></path></svg></span>
+              <span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 700; color: #1F2024">File PDF</span><span style="font-size: 12px; color: #6B6E78">Uno o più documenti</span></span>
+              <input type="file" accept="application/pdf" multiple aria-label="Importa PDF" onChange="{{onImport}}" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden">
+            </label>
+          </div>
+        </sc-if>
+      </div>
       <button type="button" onClick="{{openCreate}}" style="height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 22px; background: #4F5BF0; color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
         Nuovo quaderno
@@ -438,7 +460,7 @@ class Component extends DCLogic {
     this.state = {
       docs: data.docs, folders: data.folders,
       q: '', section: 'all', folder: null, sort: 'recent', view: 'grid', menuFor: null,
-      nav: false, createOpen: false, newTitle: '', newColor: '#1E3A8A', paper: 'lined', newFolder: 'f1',
+      nav: false, importOpen: false, createOpen: false, newTitle: '', newColor: '#1E3A8A', paper: 'lined', newFolder: 'f1',
       dialog: null, dialogValue: '', dialogColor: '#862E9C', toast: '', undoData: null
     };
   }
@@ -462,13 +484,15 @@ class Component extends DCLogic {
   backup() {
     var self = this, data = { app: 'scriba', v: 1, created: Date.now(), storage: {}, pdfs: {} };
     try { for (var i = 0; i < window.localStorage.length; i++) { var k = window.localStorage.key(i); if (k.indexOf('scriba-') === 0) data.storage[k] = window.localStorage.getItem(k); } } catch (e) {}
-    var ids = this.state.docs.filter(function (d) { return d.pdf; }).map(function (d) { return d.id; });
+    var live = {}; this.state.docs.forEach(function (d) { live[d.id] = true; });
     var api = window.ScribaPDF;
     self.showToast('Preparo il backup…');
     var step = (window.ScribaKV ? window.ScribaKV.all().then(function (all) { Object.keys(all).forEach(function (k) { data.storage[k] = all[k]; }); }) : Promise.resolve());
-    step = !api ? step : ids.reduce(function (pr, id) {
-      return pr.then(function () { return api.getBase64(id); }).then(function (b64) { if (b64) data.pdfs[id] = b64; });
-    }, step);
+    if (api) step = step.then(function () { return api.keys(); }).then(function (ids) {
+      return ids.filter(function (id) { return live[id]; }).reduce(function (pr, id) {
+        return pr.then(function () { return api.getBase64(id); }).then(function (b64) { if (b64) data.pdfs[id] = b64; });
+      }, Promise.resolve());
+    });
     step.then(function () {
       var d = new Date(), name = 'scriba-backup-' + d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + '.json';
       var url = 'data:application/json;base64,' + btoa(unescape(encodeURIComponent(JSON.stringify(data))));
@@ -597,6 +621,9 @@ class Component extends DCLogic {
     var sections = [['all', 'Tutti i documenti', live.length], ['fav', 'Preferiti', live.filter(function (d) { return d.fav; }).length], ['pdf', 'PDF e foto', live.filter(function (d) { return d.pdf; }).length]];
     var dlg = st.dialog;
     return {
+      importOpen: st.importOpen,
+      toggleImport: function () { self.setState({ importOpen: !st.importOpen }); },
+      closeImport: function () { self.setState({ importOpen: false }); },
       backup: function () { self.backup(); },
       restore: function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) self.restore(f); },
       navOpen: st.nav, navCls: st.nav ? 'open' : '',
@@ -671,6 +698,7 @@ class Component extends DCLogic {
       },
       onImport: function (e) {
         var file = e.target.files && e.target.files[0];
+        self.setState({ importOpen: false });
         if (!file) return;
         if (window.ScribaPDF) {
           var files = Array.prototype.slice.call(e.target.files); e.target.value = '';
