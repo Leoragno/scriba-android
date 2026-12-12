@@ -32,6 +32,8 @@ import android.widget.Toast;
 import androidx.webkit.WebViewAssetLoader;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.io.InputStream;
 import java.net.URLEncoder;
 import java.io.FileOutputStream;
@@ -46,7 +48,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest pendingPermission;
-    private Uri incoming;
+    private final List<Uri> incoming = new ArrayList<>();
+    private Uri cameraUri;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -79,10 +82,14 @@ public class MainActivity extends Activity {
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .addPathHandler("/incoming/", path -> {
-                    if (incoming == null) return null;
                     try {
-                        InputStream in = getContentResolver().openInputStream(incoming);
-                        return new WebResourceResponse("application/pdf", null, in);
+                        int i = Integer.parseInt(path.replaceAll("[^0-9]", ""));
+                        if (i < 0 || i >= incoming.size()) return null;
+                        Uri u = incoming.get(i);
+                        String mime = getContentResolver().getType(u);
+                        if (mime == null) mime = "application/octet-stream";
+                        InputStream in = getContentResolver().openInputStream(u);
+                        return new WebResourceResponse(mime, null, in);
                     } catch (Exception e) {
                         return null;
                     }
@@ -110,9 +117,36 @@ public class MainActivity extends Activity {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
                 try {
-                    Intent i = params.createIntent();
-                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
-                    startActivityForResult(i, REQ_FILE);
+                    // Tipi accettati (es. "application/pdf,image/*"): selettore di file con più tipi
+                    List<String> types = new ArrayList<>();
+                    boolean images = false;
+                    for (String a : params.getAcceptTypes()) for (String t : a.split(",")) {
+                        t = t.trim();
+                        if (t.isEmpty() || t.startsWith(".")) continue;
+                        types.add(t);
+                        if (t.startsWith("image/")) images = true;
+                    }
+                    Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                    pick.addCategory(Intent.CATEGORY_OPENABLE);
+                    pick.setType(types.size() == 1 ? types.get(0) : "*/*");
+                    if (types.size() > 1) pick.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
+                    pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                    Intent chooser = Intent.createChooser(pick, images ? "Scegli o scatta una foto" : "Scegli un file");
+                    cameraUri = null;
+                    if (images && Build.VERSION.SDK_INT >= 29) {
+                        ContentValues v = new ContentValues();
+                        v.put(MediaStore.MediaColumns.DISPLAY_NAME, "Scriba_" + System.currentTimeMillis() + ".jpg");
+                        v.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+                        v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Scriba");
+                        cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                        if (cameraUri != null) {
+                            Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                            cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                            cam.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{cam});
+                        }
+                    }
+                    startActivityForResult(chooser, REQ_FILE);
                 } catch (Exception e) {
                     fileCallback = null;
                     return false;
@@ -155,21 +189,28 @@ public class MainActivity extends Activity {
     // Un PDF aperto da un'altra app ("Apri con" o "Condividi"): la libreria lo importa e lo apre.
     private boolean openIncoming(Intent intent) {
         if (intent == null) return false;
-        Uri uri = null;
-        if (Intent.ACTION_VIEW.equals(intent.getAction())) uri = intent.getData();
-        else if (Intent.ACTION_SEND.equals(intent.getAction())) uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
-        if (uri == null) return false;
-        incoming = uri;
-        String name = "Documento.pdf";
-        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-            if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
-        } catch (Exception ignored) {
-            String last = uri.getLastPathSegment();
-            if (last != null) name = last;
+        List<Uri> uris = new ArrayList<>();
+        String action = intent.getAction();
+        if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) uris.add(intent.getData());
+        else if (Intent.ACTION_SEND.equals(action)) { Uri u = intent.getParcelableExtra(Intent.EXTRA_STREAM); if (u != null) uris.add(u); }
+        else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) { ArrayList<Uri> l = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (l != null) uris.addAll(l); }
+        if (uris.isEmpty()) return false;
+        incoming.clear(); incoming.addAll(uris);
+        StringBuilder names = new StringBuilder();
+        for (Uri uri : uris) {
+            String name = "";
+            try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0);
+            } catch (Exception ignored) {
+                String last = uri.getLastPathSegment();
+                if (last != null) name = last;
+            }
+            if (names.length() > 0) names.append('|');
+            names.append(name.replace("|", " "));
         }
         String enc;
-        try { enc = URLEncoder.encode(name, "UTF-8").replace("+", "%20"); } catch (Exception e) { enc = "Documento.pdf"; }
-        web.loadUrl(HOME + "?import=" + System.currentTimeMillis() + "&name=" + enc);
+        try { enc = URLEncoder.encode(names.toString(), "UTF-8").replace("+", "%20"); } catch (Exception e) { enc = ""; }
+        web.loadUrl(HOME + "?import=" + System.currentTimeMillis() + "&n=" + uris.size() + "&name=" + enc);
         intent.setAction(Intent.ACTION_MAIN);
         return true;
     }
@@ -185,7 +226,14 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != REQ_FILE || fileCallback == null) return;
         Uri[] result = null;
-        if (resultCode == RESULT_OK && data != null) {
+        boolean picked = data != null && (data.getData() != null || data.getClipData() != null);
+        if (resultCode == RESULT_OK && !picked && cameraUri != null) {
+            result = new Uri[]{cameraUri};
+        } else if (cameraUri != null) {
+            try { getContentResolver().delete(cameraUri, null, null); } catch (Exception ignored) {}
+        }
+        cameraUri = null;
+        if (result == null && resultCode == RESULT_OK && data != null) {
             if (data.getClipData() != null) {
                 int n = data.getClipData().getItemCount();
                 result = new Uri[n];
